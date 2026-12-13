@@ -1,0 +1,4 @@
+interface:
+  display_name: "MStruct 音乐分析 / Music analysis"
+  short_description: "编写和检查音乐分析 / Write and check MStruct analyses"
+  default_prompt: "Use $mstruct to create and validate an editable analysis. 请用我的语言回复。"

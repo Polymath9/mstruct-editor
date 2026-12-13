@@ -1,0 +1,2 @@
+{BN:1}{TS:4/4}{D:1/4}{TC:C}C|I,Dm/F|ii6,G7|V7,C|I;
+{D:1/2}G7|V7,</PAC>C|I;

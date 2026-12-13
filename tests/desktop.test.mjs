@@ -140,6 +140,8 @@ test("desktop packaging stays an explicit unpacked-and-zip target outside normal
   assert.equal(packageJson.build.win.executableName, "mstruct editor");
   assert.equal(packageJson.build.electronDist, "node_modules/electron/dist");
   assert.deepEqual(packageJson.build.extraResources, [
+    { from: "desktop/generated/cli", to: "cli" },
+    { from: "skills/mstruct", to: "skills/mstruct" },
     { from: "dist", to: "renderer" },
     { from: "desktop/assets", to: "desktop-assets" },
     { from: "desktop/generated/icon.ico", to: "desktop-icon.ico" },

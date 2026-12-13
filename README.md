@@ -8,6 +8,31 @@ MStruct Archive 主站独立维护并保持私有。此仓库不包含其账号�
 
 MStruct Archive is a separately maintained private website. Its accounts, database, moderation, server and deployment source are outside this repository. Bundled rules, fonts and piano samples support offline editing. The online rules registry is optional; website access restrictions do not prevent offline use.
 
+## MStruct Skill 与命令行 / Skill and CLI
+
+Windows 解压新版编辑器后，双击 `Install MStruct Skill.cmd` 安装到用户目录 `~/.agents/skills/mstruct`。普通安装复制一份 Skill 并记录本机 CLI 路径。更新或移动编辑器后重新运行，旧版保留在 `~/.agents/mstruct-install-*/previous`，实际路径见安装输出。重开 Codex 会话，若未识别则重启客户端。独立 Skill ZIP 可将其中的 `mstruct` 文件夹复制到客户端技能目录，并告诉 AI 编辑器所在位置。
+
+On Windows extract the whole editor ZIP and double-click `Install MStruct Skill.cmd`. This installs a copy in `~/.agents/skills/mstruct` with the local CLI path. Rerun after moving or updating the editor. An existing installation is kept at the printed `~/.agents/mstruct-install-*/previous` path. Start a new Codex chat or restart the client if needed. For a separate Skill ZIP, copy its `mstruct` folder to your client's skills directory and tell the agent where to find the editor.
+
+在编辑器目录用 PowerShell 运行，无需单独安装 Node.js。 / Run in PowerShell from the extracted Windows folder. No separate Node.js installation is needed.
+
+```powershell
+.\mstruct.cmd doctor
+.\mstruct.cmd new piece.mstruct --from .\resources\skills\mstruct\examples\cadence.txt
+.\mstruct.cmd check piece.mstruct --json
+.\mstruct.cmd inspect piece.mstruct --bars 1-2
+.\mstruct.cmd timeline check .\resources\skills\mstruct\examples\take.mstructtime --analysis piece.mstruct
+```
+
+开发者用 `node cli/main.mjs help` 查看命令，`node cli/install.mjs --link` 让 Codex 跟随本仓库的 Skill 修改。仅链接可信的工作副本，链接模式需要保留仓库和 Node。macOS 包内入口为 `sh "<app>/Contents/Resources/cli/mstruct" doctor`，将 doctor 换成 install-skill 安装。详见[命令说明](skills/mstruct/references/cli.md)。校验离线运行，校验成功不保证听写正确。音频和乐谱读取取决于客户端能力。
+
+Developers can use `node cli/main.mjs help` and `node cli/install.mjs --link` to follow Skill changes in a trusted checkout. Keep that checkout and Node available. In a macOS package use `sh "<app>/Contents/Resources/cli/mstruct" doctor` or replace doctor with install-skill. See the [CLI guide](skills/mstruct/references/cli.md). Offline validation cannot confirm transcription accuracy. Audio and score access depend on the client.
+
+示例请求 / Example prompts
+
+- `$mstruct 检查这份分析的低音与罗马数字，在副本上修订并列出仍需确认的小节。`
+- `$mstruct Check this analysis against the score, save a revised copy and list uncertain bars.`
+
 ## 开发 / Development
 
 使用 Node.js 22.13.0 或更高版本，以及 npm。首次安装使用锁文件；无需主站或数据库。
