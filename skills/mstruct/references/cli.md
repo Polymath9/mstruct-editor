@@ -8,9 +8,9 @@ Resolve paths relative to the installed skill directory containing SKILL.md.
 - Source checkout or development link: resolve the directory's real path first
   (on Windows a junction's `Target`, or `node -p "require('fs').realpathSync(process.argv[1])" PATH`).
   Use `node "<real-skill-dir>/../../cli/main.mjs" doctor` with Node 22.13+.
-- Manual install: use an available `mstruct` command or the user's extracted editor
-  folder (`mstruct.cmd` beside the Windows executable). If moved, rerun the installer
-  or ask for the new location. Do not scan personal directories or install software silently.
+- Manual install: use an available `mstruct` command, `mstruct.cmd` beside the Windows
+  executable, or `Contents/Resources/cli/mstruct` inside the macOS app. If the editor
+  moved, ask for its new location. Do not scan personal directories or install software silently.
 
 Below, `mstruct` stands for that invocation. Arguments are literal. Use UTF-8 files for
 music text, particularly when it contains shell punctuation. Use `--` before a positional

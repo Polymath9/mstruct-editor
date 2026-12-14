@@ -19,11 +19,14 @@ Never type a rule hash or guess a recording length. The default is non-stable te
   `-` a continuation and `N.C.` no chord. Distinguish missing evidence from silence.
 - Establish tonal center before Roman analysis. `{TC:C}` = C major, `{TC:c}` = C minor.
   `{TC:None}` disables Roman analysis until a center returns. A TC change affects following
-  events. Use `{BPM:1/4=120}` only if known. `{TEMPO:Allegro}` is display text.
+  events. Use `{BPM:1/4=120}` only if known. Use `{BPMhidden:1/4=120}` for
+  timing corrections. Display text such as `{TEMPO:Free time}` is always English.
+  Comments can be in any requested language.
 - Use `...` for an intentional omission. Restart with explicit BN, and state TS, D and
   TC when starting a new independent excerpt. Do not collapse omitted music into a continuous bar count.
 - For an existing file preserve everything outside the requested scope. In particular
   keep `METADATA: … END_METADATA`, `MAIN: … END_MAIN` and optional
   `COMMENT: … END_COMMENT` intact. Verify inherited states on both sides of an edit.
-- For source material that doesn't settle a reading, identify the bar and alternatives
-  in the report. If requested, attach a numbered comment as shown in [notation](notation.md).
+- Use [comments](notation.md#comments) for discoveries the symbols leave unexplained.
+  Follow the [writing recommendations](recommendations.md#writing-comments).
+  Identify unresolved readings by bar and alternatives in the report.
