@@ -30,6 +30,9 @@ export function syntaxErrorMessage(error, locale = interfaceLocale) {
       : mstructErrorCopy[locale];
   const template = copy[code] ?? copy.generic;
   const details = { ...(error.details ?? {}) };
+  if (code === "seventh-quality-mismatch") {
+    for (const key of ["actualQuality", "expectedQuality"]) details[key] = copy[`seventh-${details[key]}`];
+  }
   if (code === "missing-initial-bn") {
     details.context = copy[details.context === "after-ellipsis" ? "context-after-ellipsis" : "context-song-start"];
   }

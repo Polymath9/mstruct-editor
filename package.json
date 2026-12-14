@@ -1,6 +1,6 @@
 {
   "name": "mstruct-editor",
-  "version": "1.0.55",
+  "version": "1.0.57",
   "description": "Standalone MStruct analysis editor",
   "license": "MIT",
   "engines": {
@@ -68,10 +68,6 @@
         "to": "cli"
       },
       {
-        "from": "skills/mstruct",
-        "to": "skills/mstruct"
-      },
-      {
         "from": "dist",
         "to": "renderer"
       },
@@ -101,10 +97,6 @@
         {
           "from": "cli/mstruct.cmd",
           "to": "mstruct.cmd"
-        },
-        {
-          "from": "cli/Install MStruct Skill.cmd",
-          "to": "Install MStruct Skill.cmd"
         }
       ],
       "icon": "desktop/generated/icon.ico",

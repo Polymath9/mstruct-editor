@@ -3,7 +3,5 @@ set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 contents="$here/../.."
 app=$(plutil -extract CFBundleExecutable raw -o - "$contents/Info.plist")
-entry=mstruct.mjs
-if [ "${1:-}" = install-skill ]; then entry=install.mjs; shift; fi
 export ELECTRON_RUN_AS_NODE=1
-exec "$contents/MacOS/$app" "$here/$entry" "$@"
+exec "$contents/MacOS/$app" "$here/mstruct.mjs" "$@"

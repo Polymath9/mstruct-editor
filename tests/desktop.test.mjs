@@ -141,7 +141,6 @@ test("desktop packaging stays an explicit unpacked-and-zip target outside normal
   assert.equal(packageJson.build.electronDist, "node_modules/electron/dist");
   assert.deepEqual(packageJson.build.extraResources, [
     { from: "desktop/generated/cli", to: "cli" },
-    { from: "skills/mstruct", to: "skills/mstruct" },
     { from: "dist", to: "renderer" },
     { from: "desktop/assets", to: "desktop-assets" },
     { from: "desktop/generated/icon.ico", to: "desktop-icon.ico" },
@@ -149,6 +148,7 @@ test("desktop packaging stays an explicit unpacked-and-zip target outside normal
     { from: "LICENSE-SCOPE.md", to: "LICENSE-SCOPE.md" },
   ]);
   assert.doesNotMatch(JSON.stringify(packageJson.build), /D1|wrangler/i);
+  assert.deepEqual(packageJson.build.win.extraFiles, [{ from: "cli/mstruct.cmd", to: "mstruct.cmd" }]);
 });
 
 test("desktop shell exposes only narrow document APIs and keeps the renderer sandboxed", () => {

@@ -22,6 +22,14 @@ const executableName = (await run("plutil", ["-extract", "CFBundleExecutable", "
 const executable = path.join(bundle, "Contents/MacOS", executableName);
 const machoArch = process.arch === "x64" ? "x86_64" : "arm64";
 assert.equal((await run("lipo", ["-archs", executable])).stdout.trim(), machoArch);
+const resources = path.join(bundle, "Contents/Resources");
+for (const excluded of ["skills", "cli/install.mjs"]) {
+  await assert.rejects(stat(path.join(resources, excluded)), { code: "ENOENT" });
+}
+const doctor = JSON.parse((await run("/bin/sh", [path.join(resources, "cli/mstruct"), "doctor"],
+  { timeout: 30000 })).stdout);
+assert.equal(doctor.ok, true);
+assert.equal(doctor.version, version);
 const distributed = await import(pathToFileURL(path.join(bundle, "Contents/Resources/renderer/profile.js")).href);
 const expectedProfile = JSON.parse(await readFile(path.join(root, "src/config/official-profile.json"), "utf8"));
 const packagedProfile = await distributed.getEmbeddedMstructProfile();

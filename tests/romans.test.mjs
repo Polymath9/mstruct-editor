@@ -55,12 +55,12 @@ test("Roman validation compares bass pitch classes and recognizes seventh figure
   assert.equal(annotationWarning.romanCode, "seventh-figure-unexpected");
   assert.match(syntaxErrorMessage(annotationWarning, "zh"), /不含七音/);
   assert.match(syntaxErrorMessage(annotationWarning, "en"), /has no seventh/);
-  assert.equal(check("Gadd7|V7").length, 0);
+  assert.equal(check("Gadd7|VM7").length, 0);
   assert.equal(check("G6|V").length, 0);
   assert.ok(check("C/B|I").some(warning => warning.romanCode === "seventh-figure-missing"));
   assert.equal(check("C/A|vi").length, 0);
   assert.equal(check("Cdim7|io", "c")[0].romanCode, "seventh-figure-missing");
-  assert.equal(check("G7|V[7,5,3-x]").length, 0);
+  assert.equal(check("G7|V[b7,5,3-x]").length, 0);
   assert.equal(check("G7/B|nVII[6,5-x]").length, 0);
   assert.equal(check("G7/D|ii[4,3-x]").length, 0);
   assert.equal(check("G7/F|IV[4,2-x]").length, 0);
@@ -72,6 +72,39 @@ test("Roman validation compares bass pitch classes and recognizes seventh figure
   assert.equal(check("Cdim7|cto7").length, 0);
 });
 
+test("seventh quality follows the original chord root and resolved Roman in each layer", () => {
+  const check = (body, center = "C") => {
+    const source = "{BN:1}{TS:adlib}{D:1/4}{TC:" + center + "}" + body + ";";
+    const result = parseMstruct(source, { specialChords, romanConfig: config });
+    assert.equal(result.ok, true, JSON.stringify(result.errors));
+    const warnings = result.warnings.filter(w => w.romanCode === "seventh-quality-mismatch");
+    for (const w of warnings) {
+      assert.equal(w.romanValidation, true);
+      assert.equal(w.severity, "warning");
+      assert.equal(source.slice(w.start, w.end), w.details.roman);
+    }
+    return warnings;
+  };
+  const [iv, flatII] = check("D9#11|IV7,Bb7#11|bII7,Bb7b5|VS7b5,D7|IVDM7", "a");
+  assert.equal(iv.details.actual, "C");
+  assert.equal(iv.details.expected, "C#/Db");
+  assert.match(syntaxErrorMessage(iv, "zh"), /小七度.*大七度/);
+  assert.match(syntaxErrorMessage(flatII, "en"), /minor seventh.*major seventh/);
+  assert.deepEqual(check("D7|IVDM7,Bb7|VS7,Bb7b5|VS7b5", "a"), []);
+  const [reverse] = check("Gadd7|V7");
+  assert.match(syntaxErrorMessage(reverse, "zh"), /大七度.*小七度/);
+  assert.match(syntaxErrorMessage(reverse, "en"), /major seventh.*minor seventh/);
+  for (const body of ["GM7/B|V65", "GM7/D|V43", "GM7/F#|V42", "G/F#|V42",
+    "DM7/F#|V65/V", "G7|V[7,5,3-x]", "C7sus4|I7sus", "G7|V7\\\\VM7"]) {
+    assert.equal(check(body).length, 1, body);
+  }
+  assert.deepEqual(check("G7/B|V65,G7/D|V43,G/F|V42,D7/F#|V65/V,GM7|VM7,G7|V[b7,5,3-x]"), []);
+  assert.deepEqual(check("Cdim7|io7,Cdim7add7|cto7,Am7/C|I7,G7/B|nVII[6,5-x],G7/F#|V42"), []);
+  assert.deepEqual(check("G7sus4|V[b7,5,4-],G7|[b7,5,3]"), []);
+  assert.deepEqual(check("G7sus4|V[b7,5,4-],GM7|[b7,5,3]").map(w => w.details.roman), ["[b7,5,3]"]);
+  assert.deepEqual(check("{M:G|V}G7|V7&I7{/M}").map(w => w.details.roman), ["I7"]);
+});
+
 test("Renderer Test covers validation warnings, equivalent figures and a wide keyboard range", async () => {
   const source = await readFile(new URL("./fixtures/validation-transposition.mstruct", import.meta.url), "utf8");
   const result = parseMstruct(parseMstructDocument(source).main, { specialChords, romanConfig: config });
@@ -79,6 +112,8 @@ test("Renderer Test covers validation warnings, equivalent figures and a wide ke
   assert.ok(result.warnings.some(warning => warning.code === "roman-bass-mismatch"));
   assert.ok(result.warnings.some(warning => warning.code === "roman-seventh-figure-missing"));
   assert.ok(result.warnings.some(warning => warning.code === "roman-seventh-figure-unexpected"));
+  assert.deepEqual(result.warnings.filter(w => w.code === "roman-seventh-quality-mismatch")
+    .map(w => w.details.chord), ["D9#11", "Bb7#11", "GM7/B"]);
 });
 
 test("augmented-sixth families accept enharmonic sevenths and still validate the bass", async () => {
@@ -98,7 +133,8 @@ test("augmented-sixth families accept enharmonic sevenths and still validate the
   }
   assert.deepEqual(check("Ab7|Ger+6", "C"), []);
   assert.deepEqual(check("Eb7|Ger+6/V", "C"), []);
-  assert.deepEqual(check("Bb7/G#|Gero3\\\\bVI7", "D").map(warning => warning.romanCode), ["bass-mismatch"]);
+  assert.deepEqual(check("Bb7/G#|Gero3\\\\bVI7", "D").map(warning => warning.romanCode),
+    ["seventh-quality-mismatch", "bass-mismatch"]);
   assert.deepEqual(check("Bb7|bVI", "D").map(warning => warning.romanCode), ["seventh-figure-missing"]);
   const document = parseMstructDocument(await readFile(new URL("fixtures/roman-figure-alignment.mstruct", import.meta.url), "utf8"));
   const fixture = parseMstruct(document.main, { specialChords, romanConfig: config });

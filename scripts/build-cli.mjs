@@ -8,5 +8,5 @@ await build({
   build: { ssr: "cli/main.mjs", target: "node22", outDir: dir, emptyOutDir: true,
     rollupOptions: { output: { entryFileNames: "mstruct.mjs" } } },
 });
-for (const name of ["install.mjs", "mstruct"]) await copyFile("cli/" + name, dir + "/" + name);
+await copyFile("cli/mstruct", dir + "/mstruct");
 await chmod(dir + "/mstruct", 0o755);
