@@ -32,7 +32,7 @@ function setupDesktopAudio({ ipcMain, dialog, userData, window, locale, assertTr
     const values = await associations();
     let selected = candidates.length ? path.join(path.dirname(key), candidates[0]) : values[key];
     if (!selected) {
-      const active = await library.active(), relative = active?.relativeOf(key);
+      const active = library.projects && !library.projects.owner(key) ? null : await library.active(), relative = active?.relativeOf(key);
       if (relative) selected = (await active.audioState())[relative];
     }
     if (!selected) return { missing: true };

@@ -2,7 +2,20 @@
 .library-browser[hidden] { display: none; }
 .library-open .workspace, .library-open .analysis-header-actions, .library-open .timeline-header-actions, .library-open #editorToolSwitcher { display: none !important; }
 .library-toolbar, .library-search, .library-breadcrumb, .library-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.library-toolbar { margin-bottom: 18px; }
+.library-toolbar { margin: 18px 0; }
+.library-browser [hidden] { display: none !important; }
+.project-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.project-bar select { min-width: 180px; max-width: min(45vw, 560px); font: inherit; font-size: 18px; font-weight: 500; padding: 7px 10px; color: var(--ink); background: var(--card); border: 1px solid var(--ui-border); border-radius: 5px; }
+.project-bar .library-badge { margin: 0 auto 0 0; padding: 5px 9px; }
+.project-bar .project-manage { margin-left: auto; }
+.project-list { display: grid; gap: 12px; margin-top: 20px; }
+.project-list article { border-top: 1px solid var(--line); padding: 16px 0 6px; overflow-wrap: anywhere; }
+.project-list small { color: var(--muted); margin-bottom: 10px; }
+.project-list .library-row-actions { gap: 6px; font-size: 13px; }
+.project-list button { padding: 6px 9px; }
+.project-list button:disabled { opacity: .5; cursor: default; }
+.project-list .project-remove { color: #a13d35; }
+.library-dialog .project-name { box-sizing: border-box; width: 100%; }
 .library-browser h2 { margin: 0 20px 0 0; font-size: 22px; font-weight: 500; }
 .library-browser button, .library-dialog button { padding: 8px 12px; border: 1px solid var(--ui-border); border-radius: 5px; color: var(--ui-text); background: var(--card); font: inherit; cursor: pointer; }
 .library-browser button:hover, .library-dialog button:hover { background: var(--ui-hover); }

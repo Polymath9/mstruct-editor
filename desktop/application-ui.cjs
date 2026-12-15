@@ -1,6 +1,8 @@
 const TECHNICAL_DOCUMENTATION_URL = "https://doi.org/10.5281/zenodo.23637500";
 const copy = {
   zh: {
+    independent: "独立文件", addCopy: "添加副本到项目库…", dropFolder: "将这个文件夹添加为本地项目库？", addLibrary: "添加项目库",
+    nested: "这个目录已登记或与现有项目库相互嵌套。", launchError: "无法打开。请选择可读取的 .mstruct 文件或项目库目录。",
     title: "分析编辑器", file: "文件", new: "新建", open: "打开…", save: "保存", saveAs: "另存为…", export: "导出", quit: "退出",
     recent: "最近编辑的文件", noRecent: "暂无最近文件", clearRecent: "清空最近文件记录",
     openCurrentDirectory: "在浏览器中打开当前文件夹", openDirectoryFailed: "无法打开当前文件夹",
@@ -25,6 +27,8 @@ const copy = {
     clearUserDataDetail: "将恢复配色、语言、渲染器偏好、曲库位置、最近文件及外部音频关联等设置，并清除规则缓存。曲库中的谱面、时间轴、音频及同步记录会保留。此操作无法撤销。",
   },
   en: {
+    independent: "Independent file", addCopy: "Add a Copy to Library…", dropFolder: "Add this folder as a local library?", addLibrary: "Add Library",
+    nested: "This folder is already listed or overlaps another library.", launchError: "Could not open. Choose a readable .mstruct file or library folder.",
     title: "Analysis Editor", file: "File", new: "New", open: "Open…", save: "Save", saveAs: "Save As…", export: "Export", quit: "Quit",
     recent: "Recent Files", noRecent: "No Recent Files", clearRecent: "Clear Recent Files",
     openCurrentDirectory: "Open Current Folder in File Explorer", openDirectoryFailed: "Could Not Open Current Folder",
@@ -69,7 +73,7 @@ async function openCurrentDocumentDirectory({ filePath, shell, dialog, tr }) {
   }
 }
 
-function applicationMenuTemplate({ tr, locale = "zh", sendDocumentCommand, showThirdPartyNotices, showAbout, openTechnicalDocumentation, openCurrentDirectory, recentDocuments = [], clearRecentDocuments, hasDocument = false, hasDocumentPath = false, platform = process.platform }) {
+function applicationMenuTemplate({ tr, locale = "zh", sendDocumentCommand, showThirdPartyNotices, showAbout, openTechnicalDocumentation, openCurrentDirectory, recentDocuments = [], clearRecentDocuments, hasDocument = false, hasDocumentPath = false, independent = false, platform = process.platform }) {
   const command = (key, action, accelerator, enabled = true) => ({ id: action, label: tr(key), enabled, ...(accelerator ? { accelerator } : {}), click: () => sendDocumentCommand(action) });
   // Native shortcuts also travel with the themed menu model.
   const accelerators = { undo: "CmdOrCtrl+Z", redo: platform === "darwin" ? "Cmd+Shift+Z" : "Ctrl+Y", cut: "CmdOrCtrl+X", copy: "CmdOrCtrl+C", paste: "CmdOrCtrl+V", selectAll: "CmdOrCtrl+A",
@@ -82,7 +86,7 @@ function applicationMenuTemplate({ tr, locale = "zh", sendDocumentCommand, showT
     id: "recent", label: tr("recent"),
     submenu: recentDocuments.length ? [
       ...recentDocuments.map(item => ({
-        id: `open-recent:${item.id}`, label: `${item.name} — ${item.directory}`.replaceAll("&", "&&"),
+        id: `open-recent:${item.id}`, label: [item.project, item.name, item.directory].filter(Boolean).join(" — ").replaceAll("&", "&&"),
         click: () => sendDocumentCommand(`open-recent:${item.id}`),
       })),
       separator(), { id: "recent:clear", label: tr("clearRecent"), click: clearRecentDocuments },
@@ -90,6 +94,7 @@ function applicationMenuTemplate({ tr, locale = "zh", sendDocumentCommand, showT
   };
   return [
     { id: "file", label: tr("file"), submenu: [command("new", "new", "CmdOrCtrl+N", hasDocument), separator(), command("open", "open", "CmdOrCtrl+O"), recent, command("save", "save", "CmdOrCtrl+S", hasDocument), command("saveAs", "save-as", "CmdOrCtrl+Shift+S", hasDocument), separator(),
+      ...(independent ? [command("addCopy", "add-library-copy")] : []),
       { id: "export", label: tr("export"), enabled: hasDocument, submenu: ["pdf", "svg", "png", "jpg", "mp4"].map(format => ({ id: `export:${format}`, enabled: hasDocument, label: `${format.toUpperCase()}…`, click: () => sendDocumentCommand(`export:${format}`) })) }, separator(),
       ...(hasDocument ? [command("videoCover", "video-cover"), { id: "open-current-directory", label: tr("openCurrentDirectory"), enabled: hasDocumentPath, click: openCurrentDirectory }, separator(), command("returnLibrary", "return-library"), separator()] : []), role("quit")] },
     { id: "edit", label: tr("edit"), submenu: [role("undo", "undo", hasDocument), role("redo", "redo", hasDocument), separator(), role("cut", "cut", hasDocument), role("copy", "copy", hasDocument), role("paste", "paste", hasDocument), role("selectAll", "selectAll", hasDocument)] },

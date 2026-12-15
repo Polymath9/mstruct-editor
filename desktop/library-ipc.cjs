@@ -1,35 +1,43 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
-const { createLibraryStore } = require("./library-store.cjs");
+const { createProjects } = require("./library-projects.cjs");
+const { copyIndependent } = require("./library-copy.cjs");
 const { readPublicZip, MAX_BYTES } = require("./library-zip.cjs");
 const { safePath, validName, readOptional } = require("./library-paths.cjs");
-const { atomicWrite } = require("./library-transaction.cjs");
 const { readExtractedPackage } = require("./library-extracted.cjs");
 
-function setupLibraryIpc({ ipcMain, dialog, shell, userData, window, assertTrustedSender, confirmDiscard, prepareOpen, currentPath, setPath, locale, relocateAudio }) {
-  const preference = path.join(userData, "library.json"), pending = new Map();
-  let store, queue = Promise.resolve();
+function setupLibraryIpc({ ipcMain, dialog, shell, userData, window, assertTrustedSender, confirmDiscard, prepareOpen, currentPath, setPath, locale, relocateAudio, dirty, editing }) {
+  const pending = new Map();
+  let queue = Promise.resolve();
   const copy = (zh, en) => locale() === "en" ? en : zh;
-  async function active() {
-    if (store) return store;
-    const data = await readOptional(preference);
-    if (!data) return null;
-    const saved = JSON.parse(data);
-    store = createLibraryStore(saved.root); await store.load(); return store;
-  }
-  async function requireStore() { const library = await active(); if (!library) throw Error("library-select"); return library; }
+  const projects = createProjects({ userData, dialog, shell, window, copy, changed: () => pending.clear() });
+  const { active } = projects;
+  const enqueue = action => {
+    const result = queue.then(action);
+    queue = result.catch(() => {});
+    return result;
+  };
+  async function requireStore() { const library = await active(); if (!library) throw Error("library-offline"); return library; }
   async function guard() { return confirmDiscard(copy("返回曲库", "return to library")); }
+  async function manage(value, dropped) {
+    const result = await projects.manage(value, dropped);
+    if (!result.cancelled && !result.unchanged) setPath(null);
+    return result;
+  }
   const operations = {
-    async state() { const library = await active(); return library ? { root: library.root } : null; },
-    async choose() {
-      const selected = await dialog.showOpenDialog(window(), { title: copy("选择或建立本地曲库", "Choose or create a local library"), properties: ["openDirectory", "createDirectory"] });
-      if (selected.canceled) return { cancelled: true };
-      const candidate = createLibraryStore(await fs.realpath(selected.filePaths[0]));
-      await candidate.load();
-      await atomicWrite(preference, JSON.stringify({ root: candidate.root }));
-      store = candidate; pending.clear(); setPath(null);
-      return { root: store.root };
+    async state() {
+      const p = projects.current();
+      return p ? { ...p, managed: Boolean(projects.owner(currentPath())) } : null;
+    },
+    projects: projects.describe,
+    view: projects.remember,
+    manage: value => manage(value),
+    async copy(value) {
+      const p = projects.find(value.id), source = currentPath();
+      if (!p || !source || dirty() || projects.owner(source)) throw Error("library-stale");
+      await projects.openStore(p);
+      return copyIndependent({ ...value, source, root: p.root });
     },
     async leave() { setPath(null); return { cancelled: false }; },
     async scan() { return (await requireStore()).scan(); },
@@ -47,12 +55,14 @@ function setupLibraryIpc({ ipcMain, dialog, shell, userData, window, assertTrust
       const item = pending.get(token); if (!item?.bundle.extracted) throw Error("library-stale");
       const result = await (await requireStore()).adoptExtracted(item.bundle); pending.delete(token); return result;
     },
-    async cache(value) {
+    async cache({ root, value }) {
+      if (root !== projects.current()?.root) throw Error("library-stale");
       if (!value || typeof value !== "object" || JSON.stringify(value).length > 128 * 1024 * 1024) throw Error("library-size");
       return (await requireStore()).writeCache(value);
     },
     async open(relative) {
-      return prepareOpen(await safePath((await requireStore()).root, relative));
+      const library = await requireStore();
+      return prepareOpen(await safePath(library.root, relative), library.root);
     },
     async folder(value) { return (await requireStore()).createFolder(value.parent, value.name); },
     async create(value) {
@@ -99,27 +109,37 @@ function setupLibraryIpc({ ipcMain, dialog, shell, userData, window, assertTrust
     },
     async cancel() { pending.clear(); },
   };
-  const guarded = new Set(["choose", "leave", "create", "rename", "trash", "prepare", "apply", "migrate"]);
+  const guarded = new Set(["leave", "create", "rename", "trash", "prepare", "apply", "migrate"]);
   for (const [name, action] of Object.entries(operations)) ipcMain.handle(`mstruct-library:${name}`, async (event, value) => {
     assertTrustedSender(event);
+    if (name === "manage" && editing()) throw Error("library-stale");
     // Save-before-leave must finish its own queued save/cache requests before this action queues.
     if (name === "open" && !await confirmDiscard(copy("打开分析", "open analysis"))) return { cancelled: true };
     if (guarded.has(name) && !await guard()) return { cancelled: true };
-    const operation = queue.then(() => action(value));
-    queue = operation.catch(() => {});
-    return operation;
+    return enqueue(() => {
+      if (["prepare", "extracted", "adopt", "plan", "apply"].includes(name) && !projects.current()?.archive) throw Error("library-local");
+      return action(value);
+    });
   });
   return {
-    active,
+    active, projects,
+    async dropFolder(directory) {
+      if (!await guard()) return { cancelled: true };
+      return enqueue(() => manage({ action: "add" }, directory));
+    },
     async saveManaged(filePath, text, name, saveAs = false) {
       const operation = queue.then(async () => {
-        const library = await active(), relative = library?.relativeOf(filePath);
+        const target = await projects.forFile(filePath);
+        const library = target?.store, relative = library?.relativeOf(filePath);
         if (!relative) return null;
         if (!validName(name)) throw Error("library-name");
         const parent = path.posix.dirname(relative), folder = parent === "." ? "" : parent, next = `${folder ? `${folder}/` : ""}${name}.mstruct`;
         if (saveAs && relative !== next) throw Error("library-name-mismatch");
-        if (!await readOptional(filePath)) { await library.createAnalysis(folder, name, text); return safePath(library.root, next); }
-        return library.renameFile(relative, next, text);
+        let saved;
+        if (!await readOptional(filePath)) { await library.createAnalysis(folder, name, text); saved = await safePath(library.root, next); }
+        else saved = await library.renameFile(relative, next, text);
+        projects.activate(target);
+        return saved;
       });
       queue = operation.catch(() => {});
       return operation;

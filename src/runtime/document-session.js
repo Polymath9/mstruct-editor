@@ -14,6 +14,7 @@ export function setupDocumentSession({
   markSavedAfterIo = true,
   afterNew,
   afterIo,
+  beforeOpen,
   afterOpen,
   afterSave,
   setStatus,
@@ -32,14 +33,18 @@ export function setupDocumentSession({
     }
   }
 
-  async function openDocument(recentId, libraryPath) {
+  let opening = false;
+  async function openDocument(recentId, libraryPath, request) {
     if (adapter.kind === "dev-browser") {
       adapter.requestOpen();
       return;
     }
+    if (opening) return false;
+    opening = true;
     try {
-      const opened = await adapter.requestOpen({ recentId: typeof recentId === "string" ? recentId : undefined, libraryPath });
+      const opened = request ?? await adapter.requestOpen({ recentId: typeof recentId === "string" ? recentId : undefined, libraryPath });
       if (opened.cancelled) return false;
+      await beforeOpen?.(opened);
       const loaded = await loadDocument(opened.text, opened.name);
       if (!loaded.loaded) return;
       const accepted = await adapter.acceptOpen(opened.token);
@@ -50,7 +55,7 @@ export function setupDocumentSession({
       return true;
     } catch {
       setStatus(tr("openFileFailed"), false);
-    }
+    } finally { opening = false; }
   }
 
   async function importSelectedFile(file) {
@@ -109,6 +114,8 @@ export function setupDocumentSession({
   adapter.onCommand(handleCommand);
 
   return {
+    get opening() { return opening; },
+    openPrepared: request => openDocument(undefined, undefined, request),
     openLibrary: (path) => openDocument(undefined, path),
     save: saveDocument,
     destroy() {

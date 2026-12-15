@@ -820,6 +820,7 @@ if (!isHostedViewer) {
     canSave: () => !documentProfile.error && !desktopWorkspace?.browsing,
     afterNew: () => { timelineEditorUi?.setFiles([]); desktopWorkspace?.newDocument(); },
     afterIo: result => { parentDocumentName = String(result?.name || parentDocumentName); },
+    beforeOpen: opened => desktopWorkspace?.prepare(opened),
     afterOpen: () => desktopWorkspace?.opened(normalizeMetadata(metadata).mstructtimeFiles),
     afterSave: () => desktopWorkspace?.saved(),
     setStatus: setHostStatus,
@@ -1040,6 +1041,7 @@ if (!hostedMode) {
 }
 document.body.classList.add("editor-ready");
 desktopWorkspace = setupDesktopWorkspace({ api: desktopApi, profiles: standaloneProfiles, locale: getInterfaceLocale, session: () => documentSession, renderer: () => rendererNav, isAnalysisDirty: isDocumentDirty, isTimelineDirty: () => timelineDirty, saveTimeline: () => timelineEditorUi.save(),
+  copyInfo: () => ({ name: normalizeMetadata(metadata).versionName, timelines: normalizeMetadata(metadata).mstructtimeFiles, dirty: isDocumentDirty() || timelineDirty }),
   audioContext: () => ({ stable: normalizeMetadata(metadata).isStableTempo, timeline: rendererNav?.getSelectedTimeline() }), clearDirty: () => { markDocumentSaved(); setTimelineDirty(false); },
   refreshLayout: () => requestAnimationFrame(() => refreshScoreLayout({ force: true })), onTimelines: files => timelineEditorUi?.setFiles(files),
   onMissingTimelines: missing => window.alert(tr("timelineMissingNotice", { names: missing.join(", ") })), errorMessage: syntaxErrorMessage });

@@ -16,7 +16,7 @@ export function setupDesktopAppearance({ desktopApi, button, tr, rules, openRule
   catch { colorScheme = normalizeApplicationColorScheme(null); }
   shell.dataset.appColorScheme = colorScheme;
   const readPreferences = () => { try { return normalizeRendererPreferences(JSON.parse(localStorage.getItem(RENDERER_PREFERENCES_STORAGE_KEY) ?? "null")); } catch { return normalizeRendererPreferences(null); } };
-  const ui = createApplicationSettings({ button, tr, rules, openRules, errorMessage, userData: { open: () => desktopApi.openUserData(), clear: () => desktopApi.clearUserData() }, getPlaybackOffset: () => readPreferences().globalPlaybackOffset,
+  const ui = createApplicationSettings({ button, tr, rules, openRules, errorMessage, fileAssociation: desktopApi.fileAssociation, userData: { open: () => desktopApi.openUserData(), clear: () => desktopApi.clearUserData() }, getPlaybackOffset: () => readPreferences().globalPlaybackOffset,
     setPlaybackOffset(value) { const next = { ...readPreferences(), globalPlaybackOffset: value }; localStorage.setItem(RENDERER_PREFERENCES_STORAGE_KEY, JSON.stringify(next)); onPlaybackPreferencesChanged(next); },
     getColorScheme: () => colorScheme, setColorScheme: next => {
     const normalized = normalizeApplicationColorScheme(next);

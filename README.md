@@ -70,9 +70,19 @@ On Windows x64, run the repository's BAT. It checks dependencies, builds icons a
 
 To verify the current version without incrementing it, first set `$env:MSTRUCT_BUILD_KEEP_VERSION = '1'`. Artifacts are written to `release/`. Distribute the complete ZIP; extract it fully before running `mstruct editor.exe`. Settings, the library location, recent files, audio associations and rule caches share `%LOCALAPPDATA%\MStruct\Analysis Editor` for the current Windows account across versions. Keep user data out of source control and release archives. User data initialization accesses only this fixed folder, without searching for old versions, scanning adjacent folders or automatically migrating data from other locations. Application Settings can open the user data folder or clear it and restart; clearing preserves scores, timelines, audio and sync records in the library.
 
-编辑器设置中的“启动时打开 DEMO 文件”默认开启；关闭后，下次启动进入空白文档。该偏好保存在同一用户目录，切换时不改变当前文档。空白 MAIN（含仅空格／换行）渲染为白页。
+### 打开文件与项目库 / Files and libraries
 
-“Open DEMO File on Startup” in Editor Settings is enabled by default. Turn it off to start with a blank document next time. The preference uses the same user directory and leaves the current document unchanged. A blank MAIN, including whitespace only, renders an empty white page.
+Windows 解压后，在「设置 → 软件设置」注册 `.mstruct`。若双击仍由其他程序打开，可在 Windows 默认应用中搜索 `.mstruct` 并选择编辑器。移动程序或更换版本目录后重新注册。取消注册只清除此版本的关联。
+
+After extracting the Windows ZIP, register `.mstruct` in Settings → Application Settings. If another program still opens the file, search for `.mstruct` in Windows Default apps and select the editor. Register again after moving the app or switching version folders. Unregistering only removes this version’s association.
+
+双击或拖入单个分析时，编辑器自动识别所属项目库。库外文件独立打开、原地保存。需要入库时，保存分析与时间轴后选择「文件 → 添加副本到项目库」，可选复制同名音视频。原件保持打开。
+
+Double-click or drop one analysis to open it in its library. Files outside registered folders open independently and save in place. To keep a library copy, save the score and timelines, then use File → Add a Copy to Library. Matching media are optional. The original stays open.
+
+直接启动进入项目库页。可新建项目库或拖入文件夹，使用下拉菜单切换。各库分开搜索，根目录不可互相嵌套。新库默认仅本地，如需手动导入 ZIP，在「管理项目库」中关联 MStruct 档案库。关联不会上传文件。移动曲库后可重新定位。从列表移除会保留全部文件。
+
+Launch without a file to browse libraries. Create a library or drop a folder, then switch using the dropdown. Searches stay within one library. Library roots cannot overlap. New libraries are local by default. In Manage libraries, link to MStruct Archive to enable manual ZIP imports. Linking never uploads files. Locate a moved folder or remove its entry without deleting files.
 
 构建脚本默认使用 npmmirror 获取 Electron 和 electron-builder 二进制；可在调用前设置 `ELECTRON_MIRROR` 和 `ELECTRON_BUILDER_BINARIES_MIRROR` 覆盖。镜像只用于构建下载，应用运行不依赖它。
 

@@ -1,7 +1,7 @@
 import { APPLICATION_COLOR_SCHEMES } from "../core/application-theme.js";
 
 /** Shell settings receive storage/theme capabilities; renderer settings stay independent. */
-export function createApplicationSettings({ button, tr, getColorScheme, setColorScheme, rules, openRules, errorMessage, getPlaybackOffset, setPlaybackOffset, userData }) {
+export function createApplicationSettings({ button, tr, getColorScheme, setColorScheme, rules, openRules, errorMessage, getPlaybackOffset, setPlaybackOffset, userData, fileAssociation }) {
   const dialog = document.createElement("dialog");
   dialog.className = "application-settings-dialog";
   dialog.setAttribute("aria-labelledby", "application-settings-title");
@@ -18,9 +18,35 @@ export function createApplicationSettings({ button, tr, getColorScheme, setColor
   userSettings.className = "application-user-settings"; offset.id = "application-global-offset"; offset.type = "text"; offset.inputMode = "numeric"; offsetLabel.htmlFor = offset.id;
   dialog.querySelector(".application-settings-content").append(userSettings, offsetLabel, offset, offsetHelp, storage, dataActions, advanced, status);
   let statusKey = "", lastError = null, busy = false;
+  const association = document.createElement("div"), description = document.createElement("p"), actions = document.createElement("div");
+  actions.className = "application-data-actions";
+  association.className = "application-association"; association.append(description, actions);
+  if (fileAssociation) advanced.before(association);
+  let associationState = "loading";
+  function showAssociation() {
+    association.hidden = associationState === "unsupported";
+    description.textContent = tr("association_" + associationState);
+    actions.replaceChildren();
+    for (const name of [associationState === "current" ? "remove" : "register", "settings"]) {
+      const action = document.createElement("button");
+      action.type = "button"; action.textContent = tr("association_" + name);
+      action.disabled = associationState === "loading";
+      action.addEventListener("click", () => void updateAssociation(name));
+      actions.append(action);
+    }
+  }
+  async function updateAssociation(name) {
+    associationState = "loading"; showAssociation();
+    try {
+      const result = await fileAssociation(name);
+      associationState = name === "settings" ? await fileAssociation("status") : result;
+    } catch { associationState = "error"; }
+    showAssociation();
+  }
   function showStatus(key, error = null) { statusKey = key; lastError = error; status.hidden = false; status.dataset.error = String(Boolean(error) || key === "applicationPreferenceError"); status.textContent = error ? errorMessage(error) : tr(key); }
   for (const value of APPLICATION_COLOR_SCHEMES) { const option = document.createElement("option"); option.value = value; select.append(option); }
   function refreshLocale() {
+    if (fileAssociation) showAssociation();
     title.textContent = tr("applicationSettings"); close.setAttribute("aria-label", tr("closeApplicationSettings"));
     label.textContent = tr("applicationColorScheme");
     for (const option of select.options) option.textContent = tr({ "ink-blue": "applicationInkBlue", green: "applicationGreen", terracotta: "applicationTerracotta" }[option.value]);
@@ -38,6 +64,7 @@ export function createApplicationSettings({ button, tr, getColorScheme, setColor
     offset.value = String(getPlaybackOffset());
     advanced.open = false;
     if (!dialog.open) dialog.showModal();
+    if (fileAssociation) void updateAssociation("status");
     url.disabled = true; save.disabled = true;
     try { url.value = (await rules.state()).url; }
     catch (error) { showStatus("", error); }

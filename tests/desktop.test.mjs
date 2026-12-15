@@ -129,7 +129,7 @@ test("shared core and UI stay independent from Electron and desktop resources", 
   }
 });
 
-test("desktop packaging stays an explicit unpacked-and-zip target outside normal Vite scripts", () => {
+test("desktop packaging stays an explicit unpacked-and-zip target outside normal Vite scripts", async () => {
   assert.equal(packageJson.main, "desktop/main.cjs");
   assert.equal(packageJson.scripts.dev, "vite");
   assert.match(packageJson.scripts.build, /^vite build(?: && node scripts\/verify-profile-build\.mjs)?$/);
@@ -137,6 +137,10 @@ test("desktop packaging stays an explicit unpacked-and-zip target outside normal
   assert.match(packageJson.scripts["desktop:dist"], /electron-builder --win --dir --x64/);
   assert.equal(packageJson.build.productName, "分析编辑器");
   assert.equal(packageJson.build.win.icon, "desktop/generated/icon.ico");
+  const association = await readFile(new URL("../desktop/file-association.cjs", import.meta.url), "utf8");
+  assert.match(association, /DefaultIcon.*MSTRUCT_ASSOC_EXE.*",0/);
+  assert.doesNotMatch(JSON.stringify(packageJson.build), /document\.ico/);
+  assert.ok(packageJson.build.files.includes("desktop/file-*.cjs"));
   assert.equal(packageJson.build.win.executableName, "mstruct editor");
   assert.equal(packageJson.build.electronDist, "node_modules/electron/dist");
   assert.deepEqual(packageJson.build.extraResources, [

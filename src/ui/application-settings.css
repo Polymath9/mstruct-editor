@@ -11,6 +11,8 @@
 #application-rules-url { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--ui-border); border-radius: 5px; background: var(--card); color: var(--ink); font: inherit; }
 .application-rules-actions, .application-data-actions { display: flex; flex-wrap: wrap; gap: 10px; grid-column: 1 / -1; }
 .application-data-actions[hidden] { display: none; }
+.application-association { grid-column: 1 / -1; }
+.application-association p { margin-bottom: 10px; }
 .application-rules-actions button, .application-data-actions button { padding: 8px 12px; border: 1px solid var(--ui-border); border-radius: 5px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
 .application-data-actions .application-data-clear { color: #994b55; }
 .application-user-settings { grid-column: 1 / -1; margin: 8px 0 0; font-size: 15px; font-weight: 600; }

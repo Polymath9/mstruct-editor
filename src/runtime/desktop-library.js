@@ -5,19 +5,64 @@ import { serializeSearchVocabulary, deserializeSearchVocabulary } from "../core/
 import { AUTHORING_APP_VERSION } from "./authoring-version.js";
 import { getEmbeddedMstructProfile } from "./embedded-profile.js";
 import { prepareLibraryMigration } from "../core/library-migration.js";
+import { libraryCopy } from "../ui/library-copy.js";
 
-export function setupDesktopLibrary({ api, profiles, locale, session, onLeave, onOpen, stopPlayback, search, errorMessage }) {
+export function setupDesktopLibrary({ api, profiles, locale, session, copyInfo, onLeave, onOpen, stopPlayback, search, errorMessage }) {
   if (!api?.libraryScan) return null;
   let snapshot = null, index = { entries: [], families: [] }, folder = "", busy = false;
+  let current, requested = false, draining = false, launched = false;
+  const c = (key, values) => libraryCopy(locale(), key, values);
+  async function reload() {
+    snapshot = null; index = { entries: [], families: [] };
+    const catalog = await api.libraryProjects();
+    ui.projects.set(catalog);
+    current = catalog.projects.find(p => p.id === catalog.current);
+    folder = current?.view?.folder ?? "";
+    ui.reset(current?.view); ui.show();
+    if (current?.offline) { ui.update({ unavailable: current.root }); ui.message("library-offline", {}, true); return; }
+    if (current) await rescan();
+  }
   const home = () => run(async () => {
     if ((await api.libraryLeave()).cancelled) return;
-    onLeave(); stopPlayback(); ui.show();
-    if (!await api.libraryState()) { ui.update({ root: null }); return; }
-    await rescan();
+    onLeave(); stopPlayback(); await reload();
   });
+  async function manage(request) {
+    const managing = request.action === "manage";
+    do {
+      if (managing) request = await ui.projects.manage();
+      if (!request) return;
+      const { action, name } = request;
+      if (action === "new" || action === "rename") {
+        request.name = await ui.name(action, name);
+        if (!request.name) continue;
+      }
+      if (action === "remove" && !await ui.projects.notice("remove", name + " · " + c("removeHint"), true)) continue;
+      const result = await api.libraryManage(request);
+      if (result.cancelled || result.unchanged) continue;
+      if (["pin", "up", "down", "rename"].includes(action)) {
+        ui.projects.set(await api.libraryProjects());
+      } else { await reload(); return; }
+    } while (managing);
+  }
+  async function addCopy() {
+    const info = copyInfo();
+    if (info.dirty) return ui.projects.notice("addCopy", c("saveFirst"));
+    const dest = await ui.projects.destination(await api.libraryProjects(), info.name);
+    if (!dest) return;
+    try {
+      const result = await api.libraryCopy({ ...dest, timelines: info.timelines });
+      await ui.projects.notice("addCopy", c("copied", result));
+    } catch (error) {
+      const code = error.message.match(/library-(exists|name|offline|timeline|stale)/)?.[0];
+      await ui.projects.notice("addCopy", c(code ?? "library-copy"));
+    }
+  }
+  function remember() {
+    if (current) void api.libraryView({ id: current.id, folder, ...ui.query() }).catch(error => ui.error(error));
+  }
   const ui = createLibraryBrowser({ locale, actions: {
     home,
-    choose: () => run(async () => { const result = await api.libraryChoose(); if (result.cancelled) return; folder = ""; onLeave(); stopPlayback(); ui.show(); await rescan(); }),
+    project: request => run(() => manage(request)),
     scan: () => run(() => rescan()), rebuild: () => run(() => rescan(true)),
     migrate: () => run(async () => {
       await rescan();
@@ -36,7 +81,7 @@ export function setupDesktopLibrary({ api, profiles, locale, session, onLeave, o
       await rescan(true);
       ui.message("migrationDone", { count: result.written, backup: result.backup });
     }),
-    search: () => render(), navigate: path => { folder = path; render(); }, parent: () => { folder = folder.includes("/") ? folder.slice(0, folder.lastIndexOf("/")) : ""; render(); },
+    search: () => { render(); remember(); }, navigate: path => { folder = path; render(); remember(); }, parent: () => { folder = folder.includes("/") ? folder.slice(0, folder.lastIndexOf("/")) : ""; render(); remember(); },
     open: entry => run(async () => {
       ui.hide();
       if (await session().openLibrary(entry.path)) { onOpen(); if (ui.query().technique.trim()) search(ui.query().technique); }
@@ -69,15 +114,35 @@ export function setupDesktopLibrary({ api, profiles, locale, session, onLeave, o
     }),
     status: () => snapshot && ui.states(snapshot.state),
   } });
-  api.onCommand?.(command => { if (command === "return-library" && !ui.visible) void home(); });
+  api.onCommand?.(command => {
+    if (command === "return-library" && !ui.visible) void home();
+    if (command === "add-library-copy" && !ui.visible) void run(addCopy);
+  });
+  async function drain() {
+    if (busy || draining || !requested) return;
+    if (session().opening || document.querySelector("dialog[open]")) { setTimeout(drain, 150); return; }
+    draining = true;
+    try {
+      do {
+        requested = false;
+        const next = await api.nextLaunch();
+        if (!next) continue;
+        requested = true;
+        if (next.cancelled) continue;
+        if (next.folder) { onLeave(); stopPlayback(); await run(reload); }
+        else if (!await session().openPrepared(next)) await ui.projects.notice("open", c("library-open"));
+      } while (requested && !busy);
+    } catch (error) { ui.error(error); }
+    finally { draining = false; }
+  }
   async function run(operation) {
     if (busy) return;
     busy = true; ui.busy(true);
-    try { return await operation(); } catch (error) { ui.error(error); } finally { busy = false; ui.busy(false); }
+    try { return await operation(); } catch (error) { ui.error(error); } finally { busy = false; ui.busy(false); void drain(); }
   }
   async function rescan(rebuild = false) {
     snapshot = await api.libraryScan();
-    if (!snapshot.state.snapshot && api.libraryExtracted) {
+    if (current?.archive && !snapshot.state.snapshot && api.libraryExtracted) {
       const extracted = await api.libraryExtracted();
       if (extracted) {
         await validateLibraryPackage(extracted.texts, extracted.catalog, { modified: extracted.modified });
@@ -90,17 +155,20 @@ export function setupDesktopLibrary({ api, profiles, locale, session, onLeave, o
     index = await buildLibraryIndex({ files: snapshot.files, sources: snapshot.state.sources, cached: rebuild ? null : deserializeSearchVocabulary(snapshot.cache),
       resolveProfile: identity => { const key = JSON.stringify(identity); if (!resolutions.has(key)) resolutions.set(key, profiles.resolveForIndex(identity)); return resolutions.get(key); },
       onProgress: (done, total) => ui.message("indexing", { done, total }) });
-    await api.libraryCache(serializeSearchVocabulary(index));
+    await api.libraryCache({ root: snapshot.root, value: serializeSearchVocabulary(index) });
     if (folder && !snapshot.folders.includes(folder)) folder = "";
     render();
   }
   function render() {
     const result = searchLibrary(index, ui.query());
-    if (!result.ok) { ui.message("error", { message: errorMessage(result.errors[0]) }, true); return; }
+    if (!result.ok) {
+      ui.update({ root: snapshot?.root, archive: current?.archive, folder, folders: [], entries: [] });
+      ui.message("error", { message: errorMessage(result.errors[0]) }, true); return;
+    }
     const searching = Boolean(ui.query().song.trim() || ui.query().technique.trim());
     const descendants = snapshot?.folders.filter(path => path.startsWith(folder ? `${folder}/` : "") && !path.slice(folder ? folder.length + 1 : 0).includes("/")) ?? [];
     const entries = result.entries.filter(entry => searching || (entry.path.includes("/") ? entry.path.slice(0, entry.path.lastIndexOf("/")) : "") === folder);
-    ui.update({ root: snapshot?.root, snapshot: snapshot?.state.snapshot, folder, folders: searching ? [] : descendants, entries });
+    ui.update({ root: snapshot?.root, archive: current?.archive, snapshot: snapshot?.state.snapshot, folder, folders: searching ? [] : descendants, entries });
     const errors = index.entries.filter(entry => entry.status !== "ready").length;
     ui.message(errors ? "ready" : "readyAll", { total: index.entries.length, errors, ready: index.entries.length - errors });
   }
@@ -117,9 +185,19 @@ export function setupDesktopLibrary({ api, profiles, locale, session, onLeave, o
   }
   return {
     get visible() { return ui.visible; },
-    async start() { ui.show(); await run(async () => { if (await api.libraryState()) await rescan(); else ui.update({ root: null }); }); },
+    async start() {
+      api.onLaunch(() => { requested = true; void drain(); });
+      requested = true;
+      await drain();
+      if (!launched && !ui.visible) await run(reload);
+    },
     refreshLocale() { ui.refreshLocale(); },
-    opened() { ui.hide(); onOpen(); },
-    async saved() { if (await api.libraryState()) await run(() => rescan()); },
+    opened() { launched = true; ui.hide(); onOpen(); },
+    async saved() {
+      const state = await api.libraryState();
+      if (!state?.managed) return;
+      current = state;
+      await run(() => rescan());
+    },
   };
 }

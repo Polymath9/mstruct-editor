@@ -1,4 +1,12 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
+
+for (const type of ["dragover", "drop"]) window.addEventListener(type, event => {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  if (type !== "drop" || !event.isTrusted || event.dataTransfer.files.length !== 1) return;
+  const file = webUtils.getPathForFile(event.dataTransfer.files[0]);
+  if (file) ipcRenderer.send("mstruct:drop", file);
+}, true);
 
 contextBridge.exposeInMainWorld("mstructDesktop", Object.freeze({
   kind: "mstruct-desktop",
@@ -26,7 +34,13 @@ contextBridge.exposeInMainWorld("mstructDesktop", Object.freeze({
   acceptOpenedDocument: (token) => ipcRenderer.invoke("mstruct:accept-open", token),
   saveDocument: (payload) => ipcRenderer.invoke("mstruct:save", payload),
   libraryState: () => ipcRenderer.invoke("mstruct-library:state"),
-  libraryChoose: () => ipcRenderer.invoke("mstruct-library:choose"),
+  libraryProjects: () => ipcRenderer.invoke("mstruct-library:projects"),
+  libraryManage: value => ipcRenderer.invoke("mstruct-library:manage", value),
+  libraryView: value => ipcRenderer.invoke("mstruct-library:view", value),
+  libraryCopy: value => ipcRenderer.invoke("mstruct-library:copy", value),
+  nextLaunch: () => ipcRenderer.invoke("mstruct:launch-next"),
+  onLaunch: callback => { ipcRenderer.on("mstruct:launch-ready", () => callback()); },
+  fileAssociation: process.platform === "win32" ? action => ipcRenderer.invoke("mstruct:association", action) : null,
   libraryLeave: () => ipcRenderer.invoke("mstruct-library:leave"),
   libraryScan: () => ipcRenderer.invoke("mstruct-library:scan"),
   libraryRules: () => ipcRenderer.invoke("mstruct-library:rules"),

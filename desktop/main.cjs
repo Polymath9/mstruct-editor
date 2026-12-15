@@ -8,6 +8,8 @@ const { configureUserData } = require("./user-data.cjs");
 const { setupUserDataIpc } = require("./user-data-ipc.cjs");
 const { createRecentDocuments } = require("./recent-documents.cjs");
 const { setupLibraryIpc } = require("./library-ipc.cjs");
+const { setupFileLaunch } = require("./file-launch.cjs");
+const { setupFileAssociation } = require("./file-association.cjs");
 const { setupDesktopAudio } = require("./library-audio.cjs");
 const { createDesktopLocale, applicationMenuTemplate, openCurrentDocumentDirectory, TECHNICAL_DOCUMENTATION_URL } = require("./application-ui.cjs");
 const { createApplicationMenu } = require("./application-menu.cjs");
@@ -80,7 +82,6 @@ protocol.registerSchemesAsPrivileged([{
 }]);
 
 let mainWindow = null;
-app.on("second-instance", () => { if (mainWindow && !mainWindow.isDestroyed()) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } });
 let noticesWindow = null;
 let currentDocumentPath = null;
 let documentActive = false;
@@ -196,8 +197,11 @@ function displayName() {
 function updateWindowTitle() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const name = displayName();
-  mainWindow.setTitle(`${nativeTr("title")}${name ? ` — ${name}` : ""}${documentDirty ? " *" : ""}`);
+  const label = name ? projectLabel(currentDocumentPath) : documentActive ? nativeTr("independent") : libraryIpc.projects.current()?.name;
+  mainWindow.setTitle([name && name + (documentDirty ? " *" : ""), label, nativeTr("title")].filter(Boolean).join(" — "));
 }
+
+function projectLabel(file) { return libraryIpc.projects.owner(file)?.name ?? nativeTr("independent"); }
 
 async function confirmDiscard(actionLabel) {
   return documentTransition.confirm(actionLabel);
@@ -239,37 +243,44 @@ async function newDocument(event) {
   pendingOpen = null;
   documentDirty = false;
   updateWindowTitle();
+  installApplicationMenu();
   return { cancelled: false };
 }
 
 async function openDocument(event) {
   assertTrustedSender(event);
-  if (!await confirmDiscard(nativeTr("openAction"))) return { cancelled: true };
   const result = await dialog.showOpenDialog(mainWindow, {
     title: nativeTr("openDocument"),
     filters: documentFilters(),
     properties: ["openFile"],
   });
   if (result.canceled || !result.filePaths[0]) return { cancelled: true };
-  return prepareOpenedDocument(result.filePaths[0]);
+  return openFromPath(result.filePaths[0]);
 }
 
-async function prepareOpenedDocument(filePath) {
+async function openFromPath(filePath) {
+  if (currentDocumentPath && !path.relative(filePath, currentDocumentPath)) return { cancelled: true };
+  if (!await confirmDiscard(nativeTr("openAction"))) return { cancelled: true };
+  return prepareOpenedDocument(filePath);
+}
+
+async function prepareOpenedDocument(filePath, scannedRoot) {
+  const target = await libraryIpc.projects.forFile(filePath);
   const fileStats = await stat(filePath);
   if (!fileStats.isFile() || fileStats.size > MAX_DOCUMENT_BYTES) throw new Error(nativeTr("invalidDocument"));
   const text = await readFile(filePath, "utf8");
   const token = randomUUID();
-  pendingOpen = { token, filePath };
-  return { cancelled: false, token, name: path.basename(filePath), text };
+  const rules = target && target.store.root !== scannedRoot ? await target.store.rules() : [];
+  pendingOpen = { token, filePath, target };
+  return { cancelled: false, token, name: path.basename(filePath), text, rules };
 }
 
 async function openRecentDocument(event, id) {
   assertTrustedSender(event);
   const filePath = recentDocuments.get(id);
   if (!filePath) return { cancelled: true };
-  if (!await confirmDiscard(nativeTr("openAction"))) return { cancelled: true };
   try {
-    return await prepareOpenedDocument(filePath);
+    return await openFromPath(filePath);
   } catch (error) {
     if (["ENOENT", "ENOTDIR"].includes(error.code)) updateRecentDocuments(() => recentDocuments.remove(id));
     dialog.showErrorBox(nativeTr("recentUnavailable"), nativeTr("recentUnavailableDetail", { name: path.basename(filePath) }));
@@ -280,6 +291,7 @@ async function openRecentDocument(event, id) {
 function acceptOpenedDocument(event, token) {
   assertTrustedSender(event);
   if (!pendingOpen || pendingOpen.token !== token) throw new Error(nativeTr("staleOpen"));
+  libraryIpc.projects.activate(pendingOpen.target);
   setCurrentDocumentPath(pendingOpen.filePath);
   pendingOpen = null;
   return { name: displayName() };
@@ -720,7 +732,8 @@ const applicationMenu = createApplicationMenu({ Menu, ipcMain, assertTrustedSend
   createTemplate: () => applicationMenuTemplate({ tr: nativeTr, locale: desktopLocale.get(), sendDocumentCommand, showThirdPartyNotices, showAbout, hasDocument: documentActive, hasDocumentPath: Boolean(currentDocumentPath),
     openCurrentDirectory: () => { void openCurrentDocumentDirectory({ filePath: currentDocumentPath, shell, dialog, tr: nativeTr }); },
     openTechnicalDocumentation: () => { void shell.openExternal(TECHNICAL_DOCUMENTATION_URL).catch(error => console.error(error)); },
-    recentDocuments: recentDocuments.list(),
+    independent: Boolean(currentDocumentPath && /\.mstruct$/i.test(currentDocumentPath) && !libraryIpc.projects.owner(currentDocumentPath)),
+    recentDocuments: recentDocuments.list().map(item => ({ ...item, project: projectLabel(recentDocuments.get(item.id)) })),
     clearRecentDocuments: () => updateRecentDocuments(() => { recentDocuments.clear(); app.clearRecentDocuments(); }),
   }),
 });
@@ -746,6 +759,7 @@ async function createMainWindow() {
     },
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  mainWindow.on("page-title-updated", event => event.preventDefault());
   mainWindow.setMenuBarVisibility(false);
   mainWindow.webContents.on("will-navigate", (event, url) => {
     if (!url.startsWith(`${APP_SCHEME}://renderer/`)) event.preventDefault();
@@ -782,8 +796,12 @@ async function createMainWindow() {
 }
 
 const libraryIpc = setupLibraryIpc({ ipcMain, dialog, shell, userData: app.getPath("userData"), window: () => mainWindow,
+  dirty: () => documentDirty, editing: () => documentActive,
   assertTrustedSender, confirmDiscard, prepareOpen: prepareOpenedDocument, currentPath: () => currentDocumentPath,
   setPath: setCurrentDocumentPath, locale: () => desktopLocale.get(), relocateAudio: (original, next) => desktopAudio.relocate(original, next) });
+setupFileLaunch({ app, ipcMain, assertTrustedSender, window: () => mainWindow, currentPath: () => currentDocumentPath,
+  open: openFromPath, dropFolder: libraryIpc.dropFolder, dialog, tr: nativeTr });
+setupFileAssociation({ app, ipcMain, shell, assertTrustedSender });
 const desktopAudio = setupDesktopAudio({ ipcMain, dialog, userData: app.getPath("userData"), window: () => mainWindow,
   locale: () => desktopLocale.get(), assertTrustedSender, currentPath: () => currentDocumentPath, library: libraryIpc });
 const videoExport = setupVideoExport({ ipcMain, BrowserWindow, dialog, app, getWindow: () => mainWindow, assertTrustedSender, assetsRoot: desktopAssetsRoot, captureTiles: captureRasterTiles });

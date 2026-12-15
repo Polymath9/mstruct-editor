@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile, mkdtemp, mkdir, rename, unlink, stat } from "node:fs/promises";
+import { readFile, writeFile, mkdtemp, mkdir, rename, unlink, stat, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -18,6 +18,103 @@ const { digest, safePath } = require("../desktop/library-paths.cjs");
 const { setupDesktopAudio } = require("../desktop/library-audio.cjs");
 const { readExtractedPackage } = require("../desktop/library-extracted.cjs");
 const { setupLibraryIpc } = require("../desktop/library-ipc.cjs");
+const { createProjects } = require("../desktop/library-projects.cjs");
+const { copyIndependent } = require("../desktop/library-copy.cjs");
+const { launchPath, setupFileLaunch } = require("../desktop/file-launch.cjs");
+const { setupFileAssociation } = require("../desktop/file-association.cjs");
+
+test("project list preserves a legacy root, separates views, rejects overlaps and handles detached drives", async () => {
+  const base = await realpath(await mkdtemp(path.join(tmpdir(), "project-list-"))), root = path.join(base, "old"), userData = path.join(base, "settings");
+  const second = path.join(base, "研究 a"), moved = path.join(base, "移動 b"), sub = path.join(second, "child");
+  for (const folder of [userData, root, sub]) await mkdir(folder, { recursive: true });
+  await writeFile(path.join(userData, "library.json"), JSON.stringify({ root }));
+  const options = { userData, changed() {}, copy: zh => zh };
+  const projects = createProjects(options), old = projects.current();
+  assert.equal(old.archive, true);
+  projects.remember({ id: old.id, folder: "old folder", song: "one", technique: "" });
+  await projects.manage({ action: "add" }, second);
+  const id = projects.current().id;
+  assert.equal(projects.current().archive, false);
+  projects.remember({ id, folder: "child", song: "two", technique: "V" });
+  await projects.manage({ action: "rename", id, name: "Study" });
+  await projects.manage({ action: "pin", id });
+  assert.equal((await projects.describe()).projects[0].name, "Study");
+  assert.equal(createProjects(options).current().view.song, "two");
+  for (const dir of [second, sub, base]) await assert.rejects(projects.manage({ action: "add" }, dir), /library-nested|library-path/);
+  assert.equal(projects.owner(second + "-other/score.mstruct"), undefined);
+  const target = await projects.forFile(path.join(root, "score.mstruct"));
+  assert.equal(projects.current().id, id);
+  projects.activate(target);
+  assert.equal(projects.current().view.song, "one");
+  await rename(second, moved);
+  assert.equal((await projects.describe()).projects[0].offline, true);
+  await assert.rejects(projects.manage({ action: "switch", id }), /library-offline/);
+  assert.equal(projects.current().id, old.id);
+  await projects.manage({ action: "locate", id }, moved);
+  assert.equal(projects.current().view.folder, "child");
+  await projects.manage({ action: "remove", id });
+  assert.ok((await stat(path.join(moved, "child"))).isDirectory());
+  assert.equal(projects.current(), undefined);
+});
+
+test("local libraries reject Archive operations, stale caches and nested folder drops", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "project-root-")), userData = await mkdtemp(path.join(tmpdir(), "project-data-"));
+  const handlers = new Map();
+  const api = setupLibraryIpc({ userData, ipcMain: { handle: (key, fn) => handlers.set(key, fn) }, locale: () => "en",
+    assertTrustedSender() {}, setPath() {}, currentPath: () => null, confirmDiscard: () => true, editing: () => false });
+  const call = (key, value) => handlers.get("mstruct-library:" + key)({}, value);
+  await api.dropFolder(root);
+  for (const key of ["prepare", "apply", "extracted", "adopt", "plan"]) await assert.rejects(call(key), /library-local/);
+  await assert.rejects(call("cache", { root: "stale", value: {} }), /library-stale/);
+  await assert.rejects(api.dropFolder(root), /library-nested/);
+  await call("manage", { id: (await call("state")).id, action: "archive" });
+  assert.equal(await call("extracted"), null);
+  assert.equal(await api.saveManaged(path.join(userData, "outside.mstruct"), "text", "name"), null);
+});
+
+test("independent import copies only linked files, keeps originals and never overwrites", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "project-copy-")), base = await mkdtemp(path.join(tmpdir(), "project-copy-source-"));
+  const source = path.join(base, "score.mstruct"), timelines = ["time.mstructtime"];
+  for (const file of ["score.mstruct", "score.wav", "time.mstructtime", "time.mp3", "other.mp3"]) await writeFile(path.join(base, file), file);
+  const options = { source, root, folder: "Test", timelines, media: true };
+  assert.equal((await copyIndependent(options)).count, 4);
+  assert.equal(await readFile(source, "utf8"), "score.mstruct");
+  await assert.rejects(copyIndependent(options), /library-exists/);
+  await assert.rejects(copyIndependent({ ...options, folder: "B", timelines: ["../file.mstructtime"] }), /library-timeline/);
+  assert.equal((await copyIndependent({ ...options, folder: "C", media: false })).count, 2);
+  await assert.rejects(stat(path.join(root, "Test", "other.mp3")), /ENOENT/);
+});
+
+test("second launches resolve Unicode names, suppress the active document and consume each drop once", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "project-launch-")), active = path.join(root, "current.mstruct");
+  assert.equal(launchPath(["exe", "a.mstructtime", "--flag=x.mstruct"], root), null);
+  const events = {}, app = { on: (name, fn) => { events[name] = fn; } };
+  setupFileLaunch({ app, ipcMain: { ...app, handle: app.on }, window: () => null, currentPath: () => active, assertTrustedSender() {},
+    open: file => ({ file }), dialog: { showMessageBox: () => ({ response: 0 }) }, tr: key => key, dropFolder: () => ({}) });
+  const next = events["mstruct:launch-next"];
+  events["second-instance"]({}, ["exe", "--", "曲 名 日本語.MSTRUCT"], root);
+  assert.deepEqual(await next(), { file: path.join(root, "曲 名 日本語.MSTRUCT") });
+  events["second-instance"]({}, ["exe", active], root);
+  assert.deepEqual(await next(), { cancelled: true });
+  events["mstruct:drop"]({}, root);
+  assert.equal((await next()).folder, true);
+  assert.equal(await next(), null);
+});
+
+test("file association IPC only accepts explicit scoped operations on packaged Windows", async () => {
+  let action;
+  const app = { isPackaged: false };
+  setupFileAssociation({ app, ipcMain: { handle: (_, fn) => { action = fn; } }, shell: { openExternal: uri => uri },
+    assertTrustedSender: event => assert.ok(event.trusted), run: name => name });
+  const event = { trusted: true };
+  assert.equal(await action(event, "register"), "unsupported");
+  app.isPackaged = true;
+  await assert.rejects(action({}, "register"));
+  if (process.platform !== "win32") return;
+  for (const name of ["register", "status", "remove"]) assert.equal(await action(event, name), name);
+  assert.equal(await action(event, "settings"), "ms-settings:defaultapps");
+  await assert.rejects(action(event, "other"), /association-action/);
+});
 const profile = await verifyMstructProfile(JSON.parse(await readFile(new URL("../src/config/official-profile.json", import.meta.url), "utf8")));
 
 test("save-before-return can complete queued managed saves and state reads before the library transition", { timeout: 2000 }, async () => {
@@ -65,7 +162,8 @@ function zip(files) {
   const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50); end.writeUInt16LE(files.size, 8); end.writeUInt16LE(files.size, 10); end.writeUInt32LE(central.reduce((sum, entry) => sum + entry.length, 0), 12); end.writeUInt32LE(offset, 16);
   return Buffer.concat([...chunks, ...central, end]);
 }
-async function library() { const root = await mkdtemp(path.join(tmpdir(), "mstruct-library-")); return { root, store: createLibraryStore(root) }; }
+// Match the native directory picker even when the macOS temp path starts with /var.
+async function library() { const root = await realpath(await mkdtemp(path.join(tmpdir(), "mstruct-library-"))); return { root, store: createLibraryStore(root) }; }
 async function apply(store, value, decisions = {}) { const plan = await store.planImport(value); return store.applyImport(value, plan, decisions); }
 
 test("public ZIP validates CRC, manifest, catalog, complete rules and exact analysis before importing", async () => {
