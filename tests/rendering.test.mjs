@@ -548,12 +548,15 @@ test("同一 system 的 BPM 轨道统一高度，避免预备拍和后续小节�
   assert.doesNotMatch(stylesheet, /--bpm-row|--time-row|--bpm-track-size/);
 });
 
-test("音符时值按新增内容高度扩展 system，不挤占既有上下留白", () => {
-  assert.match(scoreSource, /element\.querySelector\("\.duration-notes"\).*element\.classList\.add\("has-note-durations"\)/);
+test("事件音符时值为评论和标签保留固定轨道高度，乘数与符头对齐", () => {
+  assert.match(scoreSource, /element\.querySelector\("\.duration-label\.duration-notes"\).*element\.classList\.add\("has-note-durations"\)/);
   assert.match(stylesheet, /--duration-content-extra:\s*0em/);
-  assert.match(durationStylesheet, /\.score-system\.has-note-durations\s*\{[^}]*--duration-content-extra:\s*1\.8375em/s);
+  assert.match(durationStylesheet, /\.score-system\.has-note-durations\s*\{[^}]*--duration-note-track-size:\s*2\.75em;[^}]*--duration-track-size:\s*var\(--duration-note-track-size\);[^}]*--duration-content-extra:\s*calc\(var\(--duration-note-track-size\) - \.875em\)/s);
   assert.match(stylesheet, /min-height:\s*calc\(var\(--system-base-height\) \+ var\(--system-content-extra\) \+ var\(--duration-content-extra\) \+ var\(--form-content-extra\) \+ var\(--comment-content-extra\) \+ var\(--tag-content-extra\)\)/);
-  assert.match(durationStylesheet, /\.score-system\.has-note-durations\.has-comments \.duration-label\.duration-notes\s*\{[^}]*margin-block-end:\s*-1\.3em/s);
+  assert.doesNotMatch(durationStylesheet, /:has\(\.duration-note-tuplet\)|margin-block-end:\s*-/);
+  assert.match(durationStylesheet, /\.duration-label \.duration-note-tuplet\s*\{[^}]*inset-inline-start:\s*\.21em/);
+  assert.match(durationStylesheet, /\.duration-label \.duration-note-multiplier\s*\{[^}]*translate:\s*0 -[\d.]+em/);
+  assert.match(durationStylesheet, /\.duration-label \.has-down-stem \+ \.duration-note-multiplier\s*\{[^}]*translate:\s*0 -[\d.]+em/);
 });
 
 test("标签使用本地化空心圆角框、动态行高与跨 system 持续线", () => {

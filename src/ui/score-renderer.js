@@ -441,7 +441,7 @@ export function createScoreRenderer({ makeElement, appendChordNotation, appendRo
       }
       if (item.kind === "ellipsis") element.append(renderEllipsis(item.marker, tagLaneMap, hasComments));
     }
-    if (element.querySelector(".duration-notes")) element.classList.add("has-note-durations");
+    if (element.querySelector(".duration-label.duration-notes")) element.classList.add("has-note-durations");
     const tallestRomanStack = Math.max(0, ...[...element.querySelectorAll(".score-roman-figures")]
       .map((stack) => stack.querySelectorAll(".score-roman-figure-row").length));
     const contentExtra = (hasModulationRows ? 1.8 : 0) + Math.max(0, tallestRomanStack - 2) * 1.05;
