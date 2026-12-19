@@ -934,7 +934,14 @@ test("figured-bass lines start after the complete annotation in each Roman row",
   const { drawRomanVoiceLeadingLines } = createScoreRenderer({
     makeElement: (tag, className) => ({ className, style: {}, children: [], setAttribute() {}, append(child) { this.children.push(child); } }),
   });
-  for (const mode of ["same-system", "next-system", "break"]) {
+  const variants = [
+    { mode: "same-system" },
+    { mode: "next-system" },
+    { mode: "break" },
+    { mode: "break", prefix: [".tonal-cluster", ".tonal-prefix"] },
+    { mode: "break", prefix: [".modulation-pair", ".modulation-opening"] },
+  ];
+  for (const { mode, prefix } of variants) {
     for (const annotationRight of [null, 180, 260]) {
       const system = { ...node(box(0, 500)), querySelectorAll: () => [node(box(300, 302))] };
       const nextSystem = { ...node(box(0, 500, 200)), querySelectorAll: () => [] };
@@ -952,12 +959,20 @@ test("figured-bass lines start after the complete annotation in each Roman row",
       const target = {
         ...node(box(targetLeft, targetLeft + 10, targetTop)), dataset: { eventOrder: "2" },
         querySelectorAll: () => [node(box(targetLeft, targetLeft + 10, targetTop)), node(box(targetLeft, targetLeft + 10, targetTop + 12))],
-        closest: selector => selector === ".score-system" ? (mode === "next-system" ? nextSystem : system) : measure,
+        closest(selector) {
+          if (selector === ".score-system") return mode === "next-system" ? nextSystem : system;
+          if (selector === ".measure") return measure;
+          if (prefix?.[0] === selector) {
+            return { querySelector: child => child === prefix[1] ? node(box(320, 395, targetTop)) : null };
+          }
+          return null;
+        },
       };
+      const chord = { ...node(box(375, 425)), dataset: { eventOrder: "2" }, closest: selector => selector === ".measure" ? measure : null };
       const chart = {
         ...node(box(10, 510, 5)),
         querySelector: selector => selector === ".roman-voice-leading-layer" ? null : target,
-        querySelectorAll: selector => selector === "[data-event-order]" ? [source, target] : [source],
+        querySelectorAll: selector => selector === "[data-event-order]" ? [source, chord, target] : [source],
         append(layer) { this.layer = layer; },
       };
       drawRomanVoiceLeadingLines(chart);
@@ -972,6 +987,10 @@ test("figured-bass lines start after the complete annotation in each Roman row",
       if (mode === "next-system") assert.equal(segments.filter(segment => Number.parseFloat(segment.style.top) > 200).length, 2);
       const cuts = chart.layer.children.filter(child => child.className === "roman-voice-leading-cut");
       assert.equal(cuts.length, mode === "break" ? 2 : 0);
+      for (const cut of cuts) {
+        assert.equal(Number.parseFloat(cut.style.left), (prefix ? 320 : 375) - 16 * .7 - 10,
+          `break clears the ${prefix?.[1] ?? "leftmost harmony symbol"}`);
+      }
     }
   }
 });

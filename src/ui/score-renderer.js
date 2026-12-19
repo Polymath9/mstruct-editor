@@ -572,7 +572,14 @@ export function createScoreRenderer({ makeElement, appendChordNotation, appendRo
     const nextOrder = Math.min(...candidates.map((entry) => entry.order));
     return candidates
       .filter((entry) => entry.order === nextOrder)
-      .sort((left, right) => left.element.getBoundingClientRect().left - right.element.getBoundingClientRect().left)[0]?.element ?? null;
+      .map(({ element }) => {
+        // These prefixes extend to the left of the event's zero-width grid column.
+        const edge = element.closest(".tonal-cluster")?.querySelector(".tonal-prefix")
+          ?? element.closest(".modulation-pair")?.querySelector(".modulation-opening")
+          ?? element;
+        return { element, left: edge.getBoundingClientRect().left };
+      })
+      .sort((left, right) => left.left - right.left)[0];
   }
 
   function drawRomanVoiceLeadingLines(chart) {
@@ -594,9 +601,10 @@ export function createScoreRenderer({ makeElement, appendChordNotation, appendRo
       const chainId = source.dataset.romanChainId;
       const chainIndex = Number(source.dataset.romanChainIndex);
       const eventOrder = Number(source.dataset.eventOrder);
+      const nextEvent = link === "break" ? nextRenderedEvent(chart, eventOrder) : null;
       const target = link === "continue"
         ? chart.querySelector(`.roman-trigger[data-roman-chain-id="${CSS.escape(chainId)}"][data-roman-chain-index="${chainIndex + 1}"]`)
-        : nextRenderedEvent(chart, eventOrder);
+        : nextEvent?.element;
       const sourceRows = [...source.querySelectorAll(".score-roman-figures.is-general .score-roman-figure-row")];
       if (!sourceRows.length) continue;
       const sourceRect = (source.closest(".event-value-with-annotation") ?? source).getBoundingClientRect();
@@ -608,10 +616,9 @@ export function createScoreRenderer({ makeElement, appendChordNotation, appendRo
       const sourceMeasureRect = sourceMeasure?.getBoundingClientRect() ?? sourceSystemRect;
       const sourceEndBar = sourceMeasure?.querySelector(".end-barline")?.getBoundingClientRect();
       const breakLimit = (sourceEndBar?.left ?? sourceMeasureRect.right) - systemEdgeGap;
-      const nextRect = target?.getBoundingClientRect();
       const targetRect = link === "break"
-        ? { left: Math.min(targetMeasure === sourceMeasure ? (nextRect?.left ?? breakLimit) - eventGap : breakLimit, breakLimit) }
-        : nextRect ?? {
+        ? { left: Math.min(targetMeasure === sourceMeasure && nextEvent ? nextEvent.left - eventGap : breakLimit, breakLimit) }
+        : target?.getBoundingClientRect() ?? {
         left: sourceSystemRect.right - 4,
         right: sourceSystemRect.right - 4,
         top: sourceRect.top,
