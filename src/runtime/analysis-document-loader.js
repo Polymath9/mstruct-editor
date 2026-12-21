@@ -8,6 +8,7 @@ export function createAnalysisDocumentLoader({ hostedMode, profileSession, prepa
   return async (source, name = "") => {
     try {
       const standalone = !hostedMode ? await prepareStandalone(source) : null;
+      if (standalone?.cancelled) return { loaded: false, scoreOk: false, cancelled: true };
       const preparedSource = hostedMode ? await profileSession.prepareImport(source) : standalone?.source ?? source;
       const document = parseMstructDocument(preparedSource);
       if (!document.ok) { setError(document.errors[0] ?? { code: "profile-assignment-required" }); return { loaded: false, scoreOk: false }; }

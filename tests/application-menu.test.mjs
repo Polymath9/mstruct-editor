@@ -110,7 +110,7 @@ test("Return to Local Library appears only in an editor; documentation is availa
     assert.equal(f.controller.invoke("help:documentation"), true);
     f.active(false); assert.equal(f.controller.invoke("help:documentation"), true);
   }
-  assert.equal(applicationUi.TECHNICAL_DOCUMENTATION_URL, "https://doi.org/10.5281/zenodo.23637500");
+  assert.equal(applicationUi.TECHNICAL_DOCUMENTATION_URL, "https://zenodo.org/records/23637499");
   assert.equal(f.commands.filter(command => command === "return-library").length, 2);
   assert.equal(f.commands.filter(command => command === applicationUi.TECHNICAL_DOCUMENTATION_URL).length, 4);
 });

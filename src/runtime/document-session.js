@@ -43,10 +43,11 @@ export function setupDocumentSession({
     opening = true;
     try {
       const opened = request ?? await adapter.requestOpen({ recentId: typeof recentId === "string" ? recentId : undefined, libraryPath });
-      if (opened.cancelled) return false;
+      if (opened.cancelled) return null;
       await beforeOpen?.(opened);
       const loaded = await loadDocument(opened.text, opened.name);
-      if (!loaded.loaded) return;
+      if (loaded.cancelled) return null;
+      if (!loaded.loaded) return false;
       const accepted = await adapter.acceptOpen(opened.token);
       await afterIo?.(accepted);
       await afterOpen?.(accepted);

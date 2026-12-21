@@ -177,7 +177,9 @@ test("uses whole-token special Romans and publishes chord note-name spelling mod
     ["Ger+6", ["b6", "1", "b3", "#4"], "aug6"],
     ["Gero3", ["#4", "b6", "1", "b3"], "aug6dim3"],
     ["Fr+6", ["b6", "1", "2", "#4"], "aug6"],
+    ["Fro3", ["#4", "b6", "1", "2"], "aug6dim3"],
     ["It+6", ["b6", "1", "#4"], "aug6"],
+    ["Ito3", ["#4", "b6", "1"], "aug6dim3"],
     ["Tr+6", ["b6", "7", "2", "#4"], "aug6"],
     ["Blk+6", ["b6", "b7", "2", "#4"], "aug6"],
     ["viio65", ["2", "4", "b6", "7"], ""],
@@ -367,7 +369,7 @@ test("validates editable Roman CSV tables as one cross-referenced configuration"
   assert.equal(config.basics.size, 34);
   assert.equal(config.advanced.size, 7);
   assert.equal(config.figuredBass.size, 10);
-  assert.equal(config.specials.size, 22);
+  assert.equal(config.specials.size, 24);
   assert.equal(config.specials.get("cto7").structure, null);
   assert.throws(() => parseRomanConfigCsv({
     basicCsv: basicCsv.replace('"+,DM"', '"+,missing"'),

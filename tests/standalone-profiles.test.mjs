@@ -42,7 +42,7 @@ test("first offline startup resolves the formal embedded bundle and K545 without
 test("editing trusts the same version line even when a legacy build fails the compatibility diff", async () => {
   const next = await createMstructProfile({ profileId: embedded.manifest.profileId,
     files: { ...embedded.files, "tags.csv": `${embedded.files["tags.csv"]}<DesktopAdded>,桌面新增,Desktop Added,1\n` } });
-  const index = { lines: [{ profileId: next.manifest.profileId, version: "1.0.0", currentHash: next.manifest.bundleHash }], default: next.manifest };
+  const index = { lines: [{ profileId: next.manifest.profileId, version: next.manifest.version, currentHash: next.manifest.bundleHash }], default: next.manifest };
   const f = platformFixture(index), runtime = service(f.platform);
   await runtime.ready;
   const original = (await assignDocumentProfile(source, embedded)).source;
@@ -107,11 +107,11 @@ test("exact resolution still rejects missing or damaged builds while editing can
   f.bundles.delete(f.k(identity));
   assert.equal((await runtime.prepareOpen(document)).changed, false);
   assert.equal((await runtime.prepareOpen(source)).assignmentRequired, true);
-  assert.throws(() => validateProfileIndex({ lines: [{ profileId: embedded.manifest.profileId, version: "1.0.0", currentHash: "bad" }] }));
+  assert.throws(() => validateProfileIndex({ lines: [{ profileId: embedded.manifest.profileId, version: embedded.manifest.version, currentHash: "bad" }] }));
 });
 
 test("missing historical SHA opens offline without contacting a closed registry and preserves all other bytes", async () => {
-  const f = platformFixture({ lines: [{ profileId: embedded.manifest.profileId, version: "1.0.0", currentHash: `sha256:${"1".repeat(64)}` }] });
+  const f = platformFixture({ lines: [{ profileId: embedded.manifest.profileId, version: embedded.manifest.version, currentHash: `sha256:${"1".repeat(64)}` }] });
   const runtime = service(f.platform), absentHash = `sha256:${"0".repeat(64)}`;
   const original = "\uFEFF" + (await assignDocumentProfile(source, embedded)).source
     .replace(embedded.manifest.bundleHash, absentHash).replaceAll("\n", "\r\n");
@@ -148,6 +148,45 @@ test("another installed build in the same custom version line works offline but 
     assert.equal(unavailable.error.code, "profile-missing");
   }
   assert.ok((await runtime.prepareOpen(missing.replace("{MSTRUCT_FORMAT_VERSION}1", "{MSTRUCT_FORMAT_VERSION}2"))).error);
+});
+
+test("the audited official file can be explicitly migrated offline from the open prompt", async () => {
+  const previous = await createMstructProfile({ profileId: "org.mstruct.official/rulesets/1.0.0", files: {
+    ...embedded.files, "roman-special.csv": embedded.files["roman-special.csv"].replace(/^(?:Fro3|Ito3),[^\n]+\n/gm, ""),
+  } });
+  const oldSource = "\uFEFF" + (await assignDocumentProfile(source, previous)).source
+    .replace("[C:C]", "Bb7b5/G#|Fro3").replace("{D:1}", "{D:1}{TC:D}").replaceAll("\n", "\r\n");
+  for (const installed of [false, true]) {
+    const f = platformFixture();
+    if (installed) f.bundles.set(f.k(previous.manifest), previous);
+    const runtime = service(f.platform);
+    const offer = await runtime.offerOpenMigration(oldSource);
+    assert.equal(offer.fromVersion, "1.0.0");
+    assert.equal(offer.toVersion, "1.0.1");
+    assert.equal(offer.hasOriginal, installed);
+    assert.equal(offer.openOriginal().source, oldSource);
+    assert.equal(offer.openOriginal().error?.code, installed ? undefined : "profile-missing");
+    assert.deepEqual(await offer.migrate(), {
+      source: oldSource.replace(previous.manifest.profileId, embedded.manifest.profileId)
+        .replace(previous.manifest.bundleHash, embedded.manifest.bundleHash),
+      changed: true,
+    });
+    const invalid = await runtime.offerOpenMigration(oldSource.replace("Fro3", "FrInvalid"));
+    assert.ok((await invalid.migrate()).errors.length);
+    assert.equal(await runtime.offerOpenMigration(oldSource.replace(previous.manifest.bundleHash, `sha256:${"0".repeat(64)}`)), null);
+    assert.equal(await runtime.offerOpenMigration(oldSource.replace(previous.manifest.profileId, "org.mstruct.custom/rulesets/1.0.0")), null);
+    assert.equal(f.calls.length, 0);
+  }
+});
+
+test("cancelling an open migration leaves the existing document session alone", async () => {
+  const loader = createAnalysisDocumentLoader({ hostedMode: false,
+    prepareStandalone: async () => ({ cancelled: true }),
+    getMetadata: () => assert.fail("cancelled open read metadata"),
+    applyDocument: () => assert.fail("cancelled open replaced the document"),
+    setError: () => assert.fail("cancellation is not a document error"),
+  });
+  assert.deepEqual(await loader(source), { loaded: false, scoreOk: false, cancelled: true });
 });
 
 test("native storage survives restart, uses bounded JSON transport and rejects path or URL injection", async () => {

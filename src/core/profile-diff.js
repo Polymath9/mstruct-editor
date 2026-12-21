@@ -26,10 +26,10 @@ function tableDiff(name, before, after, contentChanged) {
 }
 
 export function nextProfileVersion(version, level) {
-  // Patch/minor classify internal changes; the visible version names a
-  // compatibility series. Only an incompatible change starts a new series.
-  if (level !== "major") return version;
-  return `${Number(version.split(".")[0]) + 1}.0.0`;
+  const [major, minor, patch] = version.split(".").map(Number);
+  if (level === "major") return `${major + 1}.0.0`;
+  if (level === "patch" || level === "minor") return `${major}.${minor}.${patch + 1}`;
+  return version;
 }
 
 /** Layer-specific decisions let an authoring major retain a semantic search family. */

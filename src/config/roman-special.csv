@@ -2,7 +2,9 @@ token,root_degree,roman_structure,base_text,superscript_text,figure_upper,figure
 Ger+6,b6,b6 1 b3 #4,Ger,+6,,,,,,aug6
 Gero3,b6,#4 b6 1 b3,Ger,o,3,,,,,aug6dim3
 Fr+6,b6,b6 1 2 #4,Fr,+6,,,,,,aug6
+Fro3,b6,#4 b6 1 2,Fr,o,3,,,,,aug6dim3
 It+6,b6,b6 1 #4,It,+6,,,,,,aug6
+Ito3,b6,#4 b6 1,It,o,3,,,,,aug6dim3
 Tr+6,b6,b6 7 2 #4,Tr,+6,,,,,,aug6
 Blk+6,b6,b6 b7 2 #4,Blk,+6,,,,,,aug6
 VS,b2,b2 4 b6,V(S),,,,"7,65,43,42,7b5,[]",True,b7,

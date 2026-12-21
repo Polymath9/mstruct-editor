@@ -1,10 +1,18 @@
 import { verifyMstructProfile } from "../core/profile.js";
-import { readProfileIdentity, parseProfileId, isProfileHash, MstructProfileError } from "../core/profile-schema.js";
-import { assignDocumentProfile } from "../core/profile-document.js";
+import { readProfileIdentity, parseProfileId, isProfileHash, MstructProfileError, INITIAL_PROFILE_ID, OFFICIAL_PROFILE_NAMESPACE } from "../core/profile-schema.js";
+import { assignDocumentProfile, compileProfileDocument } from "../core/profile-document.js";
 import { rebindDocumentProfile } from "../core/profile-rebind.js";
 import { parseMstructDocument } from "../core/mstruct-document.js";
+import { compareMstructProfiles } from "../core/profile-diff.js";
+import { reportDocumentProfileMigration } from "../core/profile-migration.js";
 
 const key = (identity) => JSON.stringify([identity.profileId, identity.bundleHash]);
+// This exact official pair was checked during the 1.0.1 release. It allows an
+// explicit migration on a clean offline installation without the old build.
+const OFFLINE_MIGRATION = {
+  from: "sha256:751637279628bf6816ddb1892455066b5006801d274ed4abc2957c798f8c9cc2",
+  to: "sha256:a165b28028bd760ba7e6135ca202b594a43f8a3bd56fde4a5e58cc0404c420ba",
+};
 export function validateProfileIndex(input) {
   if (!input || !Array.isArray(input.lines) || input.lines.length > 1000) throw new MstructProfileError("profile-manifest-unsupported");
   const seen = new Set();
@@ -76,8 +84,46 @@ export function createStandaloneProfiles({ platform, embeddedProfile, authoringA
     }
     return resolve(identity);
   }
+  async function offerOpenMigration(source) {
+    await ready;
+    const document = parseMstructDocument(source);
+    if (!document.ok) return null;
+    let identity;
+    try { identity = readProfileIdentity(document.metadata); } catch { return null; }
+    if (identity?.profileId !== INITIAL_PROFILE_ID
+      || baseline.manifest.profileId !== `${OFFICIAL_PROFILE_NAMESPACE}/rulesets/1.0.1`
+      || identity.formatVersion !== baseline.manifest.formatVersion) return null;
+
+    const audited = identity.bundleHash === OFFLINE_MIGRATION.from && baseline.manifest.bundleHash === OFFLINE_MIGRATION.to;
+    const previous = await resolve(identity, { download: false }).catch(() => null);
+    if (!audited) {
+      if (!previous) return null;
+      const diff = await compareMstructProfiles(previous, baseline);
+      if (!diff.semanticCompatible || !diff.authoringCompatible) return null;
+    }
+    return {
+      fromVersion: parseProfileId(identity.profileId).version,
+      toVersion: baseline.manifest.version,
+      openOriginal: previous ? () => ({ source, changed: false })
+        : () => ({ source, error: new MstructProfileError("profile-missing", identity) }),
+      hasOriginal: Boolean(previous),
+      async migrate() {
+        const rebound = rebindDocumentProfile(source, baseline);
+        if (!rebound.document.ok) return { errors: rebound.document.errors };
+        if (previous && !audited) {
+          const report = await reportDocumentProfileMigration(source, baseline, async () => previous);
+          if (!report.ok) return { errors: report.errors };
+          if (report.structureStatus === "changed") return { structureChanged: true };
+        } else {
+          const compiled = compileProfileDocument(rebound.document, baseline);
+          if (!compiled.ok) return { errors: compiled.errors };
+        }
+        return { source: rebound.source, changed: true };
+      },
+    };
+  }
   return {
-    ready, resolve, install,
+    ready, resolve, install, offerOpenMigration,
     async resolveForIndex(identity) {
       try { return await resolve(identity); }
       catch { return resolveForEditing(identity); }

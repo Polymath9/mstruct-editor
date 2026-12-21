@@ -3,6 +3,43 @@ export function romanFigureValidationSource(source) {
   return source.replace(/\[([^\[\]]*)\]/g, (list, body) => /(?:-x|-)$/.test(body) ? list : `[${body}-x]`);
 }
 
+const FIGURE_LIST = /\[([^\[\]]*)\]/;
+const FIGURE_ENDING = /(-x|-)$/;
+
+export function romanFigureWildcard(source) {
+  const list = FIGURE_LIST.exec(source);
+  if (!list || !/[?*]/.test(list[1])) return null;
+  const ending = list[1].match(FIGURE_ENDING)?.[0] ?? "";
+  const items = list[1].replace(FIGURE_ENDING, "").split(",").map(item => item.trim());
+  const figures = items.filter(item => item !== "*" && item !== "?").sort();
+  const hasMany = items.includes("*");
+  const min = Math.max(2, items.length);
+  const max = hasMany ? 4 : items.length;
+  const sample = [...figures, ...Array(min - figures.length).fill("2")];
+  const degree = figure => Number(figure.match(/\d+$/)?.[0]);
+  sample.sort((left, right) => degree(right) - degree(left));
+  const prefix = source.slice(0, list.index);
+  const suffix = source.slice(list.index + list[0].length);
+  return {
+    prefix, suffix,
+    sample: `${prefix}[${sample.join(",")}${ending}]${suffix}`,
+    part: { kind: "roman-figure-list", figures, min, max, requireBreak: ending === "-x" },
+  };
+}
+
+export function matchRomanFigureWildcard(pattern, atom) {
+  const list = FIGURE_LIST.exec(atom ?? "");
+  if (!list || list[0] !== atom || (pattern.requireBreak && !list[1].endsWith("-x"))) return false;
+  const items = list[1].replace(FIGURE_ENDING, "").split(",").map(item => item.trim());
+  if (items.length < pattern.min || items.length > pattern.max) return false;
+  return pattern.figures.every(figure => {
+    const index = items.indexOf(figure);
+    if (index === -1) return false;
+    items.splice(index, 1);
+    return true;
+  });
+}
+
 /** Keep the literal source separately; these views add inherited names and
  * make an omitted/- query ending unrestricted while -x stays explicit. */
 export function romanFigureSearchViews(source, result, chain, heads) {

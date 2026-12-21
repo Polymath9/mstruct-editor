@@ -130,7 +130,7 @@ export function setupDesktopLibrary({ api, profiles, locale, session, copyInfo, 
         requested = true;
         if (next.cancelled) continue;
         if (next.folder) { onLeave(); stopPlayback(); await run(reload); }
-        else if (!await session().openPrepared(next)) await ui.projects.notice("open", c("library-open"));
+        else if (await session().openPrepared(next) === false) await ui.projects.notice("open", c("library-open"));
       } while (requested && !busy);
     } catch (error) { ui.error(error); }
     finally { draining = false; }

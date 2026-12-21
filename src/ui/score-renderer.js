@@ -552,14 +552,18 @@ export function createScoreRenderer({ makeElement, appendChordNotation, appendRo
 
   function appendVoiceLeadingRange(layer, chartRect, system, left, right, top, barlineGap) {
     if (!system || right <= left) return;
-    const cuts = [...system.querySelectorAll(".measure-barline")]
-      .map((barline) => barline.getBoundingClientRect().left)
-      .filter((value) => value > left && value < right)
-      .sort((a, b) => a - b);
+    const gaps = [...system.querySelectorAll(".measure-barline, .time-signature")]
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        const rightEdge = element.classList.contains("time-signature") ? rect.right : rect.left;
+        return { left: rect.left - barlineGap, right: rightEdge + barlineGap };
+      })
+      .filter((gap) => gap.right > left && gap.left < right)
+      .sort((a, b) => a.left - b.left);
     let cursor = left;
-    for (const cut of cuts) {
-      appendVoiceLeadingSegment(layer, chartRect, cursor, cut - barlineGap, top);
-      cursor = cut + barlineGap;
+    for (const gap of gaps) {
+      appendVoiceLeadingSegment(layer, chartRect, cursor, gap.left, top);
+      cursor = Math.max(cursor, gap.right);
     }
     appendVoiceLeadingSegment(layer, chartRect, cursor, right, top);
   }

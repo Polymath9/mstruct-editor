@@ -12,7 +12,7 @@ import sequenceTags from "../config/sequence-tags.csv?raw";
 import toolboxMenus from "../config/toolbox-menus.csv?raw";
 import toolboxEvents from "../config/toolbox-events.csv?raw";
 import { createMstructProfile } from "../core/profile.js";
-import { INITIAL_PROFILE_ID } from "../core/profile-schema.js";
+import embedded from "../config/official-profile.json";
 
 export const BUILTIN_PROFILE_FILES = Object.freeze({
   "global_settings.csv": globalSettings,
@@ -26,7 +26,7 @@ export const BUILTIN_PROFILE_FILES = Object.freeze({
 let builtinProfile;
 /** Source candidate; publishing and locking remain explicit registry operations. */
 export function getBuiltinMstructProfile() {
-  builtinProfile ??= createMstructProfile({ profileId: INITIAL_PROFILE_ID, files: BUILTIN_PROFILE_FILES });
+  builtinProfile ??= createMstructProfile({ profileId: embedded.manifest.profileId, files: BUILTIN_PROFILE_FILES });
   return builtinProfile;
 }
 

@@ -108,6 +108,39 @@ export function setupProfileManager({ service, button, enabled, tr, errorMessage
   }
   button.addEventListener("click", () => { void open(); });
 
+  async function confirmOpenMigration(offer) {
+    const { modal: prompt, body: promptBody, footer: buttons, dismiss } = shell(tr("profileOpenMigrationTitle"));
+    node("p", tr("profileOpenMigrationHelp", { from: offer.fromVersion, to: offer.toVersion }), promptBody, "profile-message");
+    const message = node("p", "", promptBody, "profile-status");
+    message.setAttribute("role", "status");
+    const cancel = control(tr("cancel"), buttons);
+    const original = control(tr(offer.hasOriginal ? "profileOpenOriginal" : "profileReadOnly"), buttons);
+    const migrate = control(tr("profileOpenMigrate", { version: offer.toVersion }), buttons, true);
+    let result = { cancelled: true };
+    const finish = value => { result = value; prompt.close(); };
+    cancel.addEventListener("click", () => prompt.close());
+    original.addEventListener("click", () => finish(offer.openOriginal()));
+    migrate.addEventListener("click", async () => {
+      if (migrate.disabled) return;
+      migrate.disabled = true;
+      try {
+        const migrated = await offer.migrate();
+        if (!prompt.open) return;
+        if (migrated.errors) message.textContent = migrated.errors.map(errorMessage).join("\n");
+        else if (migrated.structureChanged) message.textContent = tr("profileOpenMigrationChanged");
+        else finish(migrated);
+      } catch (error) { if (prompt.open) message.textContent = errorMessage(error); }
+      finally { migrate.disabled = false; }
+    });
+    const closed = new Promise(resolve => prompt.addEventListener("close", resolve, { once: true }));
+    dismiss.setAttribute("aria-label", tr("cancel"));
+    prompt.showModal();
+    cancel.focus();
+    await closed;
+    prompt.remove();
+    return result;
+  }
+
   async function recovery(source, initial) {
     const { modal: prompt, body: promptBody, footer: buttons } = shell(tr(initial.assignmentRequired ? "profileAssign" : "profileUnavailable"));
     const message = node("p", "", promptBody, "profile-message");
@@ -163,6 +196,8 @@ export function setupProfileManager({ service, button, enabled, tr, errorMessage
     dialog.setAttribute("aria-label", tr("profileManager"));
     if (dialog.open) void render();
   }, async prepareOpen(source) {
+    const offer = enabled ? await service.offerOpenMigration(source) : null;
+    if (offer) return confirmOpenMigration(offer);
     const result = await service.prepareOpen(source);
     return result.assignmentRequired || result.error ? recovery(source, result) : result;
   } };

@@ -936,15 +936,22 @@ test("figured-bass lines start after the complete annotation in each Roman row",
   });
   const variants = [
     { mode: "same-system" },
+    { mode: "same-system", timeSignature: true },
     { mode: "next-system" },
+    { mode: "next-system", timeSignature: true },
     { mode: "break" },
     { mode: "break", prefix: [".tonal-cluster", ".tonal-prefix"] },
     { mode: "break", prefix: [".modulation-pair", ".modulation-opening"] },
   ];
-  for (const { mode, prefix } of variants) {
+  for (const { mode, prefix, timeSignature } of variants) {
     for (const annotationRight of [null, 180, 260]) {
-      const system = { ...node(box(0, 500)), querySelectorAll: () => [node(box(300, 302))] };
-      const nextSystem = { ...node(box(0, 500, 200)), querySelectorAll: () => [] };
+      const obstacle = (left, right, signature = false) => ({
+        ...node(box(left, right)),
+        classList: { contains: name => signature && name === "time-signature" },
+      });
+      const system = { ...node(box(0, 500)), querySelectorAll: () => [obstacle(300, 302),
+        ...(timeSignature && mode === "same-system" ? [obstacle(307, 346, true)] : [])] };
+      const nextSystem = { ...node(box(0, 500, 200)), querySelectorAll: () => timeSignature ? [obstacle(10, 58, true)] : [] };
       const measure = { ...node(box(0, 500)), querySelector: () => node(box(490, 492)) };
       const sourceRows = [node(box(110, 120, 20)), node(box(110, 120, 32))];
       const targetLeft = mode === "next-system" ? 200 : 400;
@@ -985,6 +992,16 @@ test("figured-bass lines start after the complete annotation in each Roman row",
         assert.ok(rowSegments.every(segment => Number.parseFloat(segment.style.width) > 0));
       }
       if (mode === "next-system") assert.equal(segments.filter(segment => Number.parseFloat(segment.style.top) > 200).length, 2);
+      if (timeSignature) {
+        const newSystem = mode === "next-system";
+        const rightEdge = (newSystem ? 58 : 346) - 10;
+        const resumed = segments.filter(segment => (Number.parseFloat(segment.style.top) > 200) === newSystem
+          && Number.parseFloat(segment.style.left) >= rightEdge);
+        assert.equal(resumed.length, 2);
+        for (const segment of resumed) {
+          assert.ok(Math.abs(Number.parseFloat(segment.style.left) - rightEdge - 16 * .6) < 1e-7);
+        }
+      }
       const cuts = chart.layer.children.filter(child => child.className === "roman-voice-leading-cut");
       assert.equal(cuts.length, mode === "break" ? 2 : 0);
       for (const cut of cuts) {

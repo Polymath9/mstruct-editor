@@ -6,7 +6,7 @@ import { parseMstruct } from "../src/core/mstruct.js";
 import { makeDurationLabel, makeDurationNotes } from "../src/ui/duration-label.js";
 import { normalizeRendererPreferences } from "../src/core/renderer-preferences.js";
 import { readFile } from "node:fs/promises";
-import { parseMstructDocument } from "../src/core/mstruct-document.js";
+import { rebindDocumentProfile } from "../src/core/profile-rebind.js";
 import { compileProfileDocument } from "../src/core/profile-document.js";
 import { verifyMstructProfile } from "../src/core/profile.js";
 
@@ -54,9 +54,9 @@ test("stem preference defaults off and survives fraction mode", () => {
 
 test("Renderer Test covers four-row figured bass with all duration shapes", async () => {
   const source = await readFile(new URL("fixtures/renderer-duration-stems.mstruct", import.meta.url), "utf8");
-  const document = parseMstructDocument(source);
-  assert.equal(document.ok, true);
   const profile = await verifyMstructProfile(JSON.parse(await readFile(new URL("../src/config/official-profile.json", import.meta.url), "utf8")));
+  const { document } = rebindDocumentProfile(source, profile);
+  assert.equal(document.ok, true);
   const parsed = compileProfileDocument(document, profile);
   assert.equal(parsed.ok, true, JSON.stringify(parsed.errors));
   assert.ok(document.main.includes("V[9,7,5,3-x]"));

@@ -2,7 +2,7 @@ import { activeMstructSearchTags } from "./mstruct-search-events.js";
 import { matchDtcPair } from "./mstruct-dtc.js";
 import { positiveFieldPattern } from "./mstruct-search-exclusion.js";
 import { chordSetOffsets, chordSetVariantMatches } from "./mstruct-search-chord.js";
-import { harmonySearchViews } from "./mstruct-search-roman.js";
+import { harmonySearchViews, matchRomanFigureWildcard } from "./mstruct-search-roman.js";
 import { matchTonalReference, parseTonalReference, tonalReferencePath } from "./tonal-reference.js";
 
 function arraysEqual(left, right) {
@@ -19,6 +19,8 @@ function advancePatternSequence(parts, atoms, inputStates, candidateNotes = null
         for (const branch of part.branches) nextStates.push(...advancePatternSequence(branch, atoms, [state], candidateNotes));
       } else if (part.kind === "one") {
         if (state.atomIndex < atoms.length) nextStates.push({ ...state, atomIndex: state.atomIndex + 1 });
+      } else if (part.kind === "roman-figure-list") {
+        if (matchRomanFigureWildcard(part, atoms[state.atomIndex])) nextStates.push({ ...state, atomIndex: state.atomIndex + 1 });
       } else if (part.kind === "many" || part.kind === "many1") {
         const first = part.kind === "many1" ? state.atomIndex + 1 : state.atomIndex;
         for (let next = first; next <= atoms.length; next += 1) nextStates.push({ ...state, atomIndex: next });

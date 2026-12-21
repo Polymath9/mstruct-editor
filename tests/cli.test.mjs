@@ -41,7 +41,7 @@ test("CLI compiles, creates exclusively and reads timed, inherited analysis", ()
   const old = saved.replace(profile.manifest.bundleHash, "sha256:" + "0".repeat(64));
   assert.equal(execute(["check", "-"], old).binding, "compatible");
   assert.equal(execute(["check", "-", "--exact"], old, 2).errors[0].code, "profile-identity-mismatch");
-  assert.equal(execute(["check", "-"], old.replace("rulesets/1.0.0", "rulesets/2.0.0"), 2).errors[0].code, "profile-identity-mismatch");
+  assert.equal(execute(["check", "-"], old.replace(/rulesets\/\d+\.\d+\.\d+/, "rulesets/2.0.0"), 2).errors[0].code, "profile-identity-mismatch");
 });
 
 test("rejects incomplete music, keeps bilingual, nonblocking Roman diagnostics", () => {

@@ -309,7 +309,7 @@ test("display-only edits are patch, pure additions minor, changed duration/struc
     assert.equal(diff.tables.length, 13);
     assert.equal(diff.semanticLevel, level);
     assert.equal(diff.authoringLevel, "none");
-    assert.equal(diff.suggestedVersion, { patch: "1.0.0", minor: "1.0.0", major: "2.0.0" }[level]);
+    assert.equal(diff.suggestedVersion, { patch: "1.0.1", minor: "1.0.1", major: "2.0.0" }[level]);
     if (level === "patch") assert.equal(next.manifest.semanticCompatibilityHash, builtin.manifest.semanticCompatibilityHash);
   }
 });
@@ -355,13 +355,13 @@ test("whitelist removals and removed tokens are major; additional toolbox genera
   assert.equal((await compareMstructProfiles(builtin, builtin)).suggestedVersion, "1.0.0");
 });
 
-test("Roman admission additions keep the version and existing structures while removals or redefinitions do not", async () => {
+test("Roman admission additions suggest a patch release while preserving existing structures", async () => {
   const originalAdvanced = files["roman-advanced.csv"].replace('oM,b5,True,7,"7,65,43,42"', "oM,b5,True,7,7");
   const previous = await create({ "roman-advanced.csv": originalAdvanced });
   const diff = await compareMstructProfiles(previous, builtin);
   assert.equal(diff.level, "minor");
   assert.equal(diff.semanticCompatible, true);
-  assert.equal(diff.suggestedVersion, "1.0.0");
+  assert.equal(diff.suggestedVersion, "1.0.1");
   const document = await assignDocumentProfile(oldSource.replace("{D:1}", "{D:1}{TC:C}").replace("[C:C]", "[C:C|R:ioM7]"), previous);
   assert.equal(document.ok, true, JSON.stringify(document.errors));
   const upgraded = await prepareCompatibleProfileUpgrade(document.source, builtin, async () => previous);
@@ -387,7 +387,7 @@ test("compatible editing upgrades retain visible identity and reject redefinitio
     assert.equal(document.metadata.mstructProfileHash, target.manifest.bundleHash);
     assert.equal(document.main, assigned.document.main);
     assert.equal(document.metadata.authoringAppVersion, assigned.document.metadata.authoringAppVersion);
-    assert.equal((await compareMstructProfiles(builtin, target)).suggestedVersion, "1.0.0");
+    assert.equal((await compareMstructProfiles(builtin, target)).suggestedVersion, "1.0.1");
   }
   const semanticBreak = await create({ "roman-basic.csv": files["roman-basic.csv"].replace('I,1,M,,"+,DM"', 'I,1,M,,+') });
   const authoringBreak = await create({ "toolbox-events.csv": files["toolbox-events.csv"].replace("[NR:],-2", "[NR:PL],-2") });

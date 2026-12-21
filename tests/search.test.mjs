@@ -38,6 +38,19 @@ const tagConfig = parseTagConfigCsv([
 const semanticTagConfig = parseSemanticTagConfigCsv({ cadenceCsv, tonalCsv, sequenceCsv }, { romanConfig });
 const options = { specialChords, romanConfig, tagConfig, semanticTagConfig };
 
+test("Roman figure wildcards match unordered whole figures with multiplicity", () => {
+  const projection = compile("{BN:1}{D:1}{TS:adlib}{TC:C}|V[5,4,3-],|[5,4,3-x];|V[5,4,3,2-x];|V[5,4-x];|V[5,5,4-x];|V[5,b4,3-x];");
+  for (const [query, count] of [
+    ["*|[5,4,*]", 4], ["*|[*,4,5]", 4], ["*|[5,4,?]", 3],
+    ["*|V[5,4,*-x]", 3], ["*|[5,5,*]", 1], ["*|[b4,5,*]", 1],
+    ["*|V([5,4,?]||[b4,5,*])", 4], ["*|V*!([5,4,*])", 2],
+    ["*|*[5,4,*]", 4], ["*|[5,4]", 1],
+  ]) assert.equal(search(projection, query).length, count, query);
+  for (const query of ["*|[?]", "*|[1,*]", "*|[5,b*,?]", "*|[5,4,3,2,*]"]) {
+    assert.equal(parseMstructSearchQuery(query, options).ok, false, query);
+  }
+});
+
 function compile(source, { globalTags = [] } = {}) {
   const parsed = parseMstruct(source, options);
   assert.equal(parsed.ok, true, parsed.errors.map((error) => `${error.code}: ${error.message}`).join("\n"));

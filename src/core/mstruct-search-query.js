@@ -6,7 +6,7 @@ import { parseTonalReference } from "./tonal-reference.js";
 import { parseDtcPair } from "./mstruct-dtc.js";
 import { extractFieldExclusion, positiveFieldPattern } from "./mstruct-search-exclusion.js";
 import { compileChordSearchPattern, relativeChordSource } from "./mstruct-search-chord.js";
-import { romanFigureValidationSource } from "./mstruct-search-roman.js";
+import { romanFigureValidationSource, romanFigureWildcard } from "./mstruct-search-roman.js";
 import {
   embeddedOrGroups,
   MSTRUCT_SEARCH_QUERY_LIMITS,
@@ -401,6 +401,23 @@ function parseFieldPatternBase(raw, domain, start, options, errors) {
     }
   }
   if (value === "*") return { kind: "wildcard", source: value, parts: [{ kind: "many" }] };
+  const figures = domain === "roman" ? romanFigureWildcard(value) : null;
+  if (figures) {
+    try {
+      const { sample, part } = figures;
+      if (part.min > part.max) throw new Error("Invalid figured-bass wildcard length.");
+      if (part.figures.some(figure => /[?*]/.test(figure))) throw new Error("Use a whole figure wildcard.");
+      if (/[?*]/.test(sample)) {
+        if (!hasConcreteInstantiation(sample, domain, options)) throw new Error("Invalid Roman wildcard.");
+      } else {
+        validateExactHarmonySearchSource(domain, sample);
+      }
+      return { kind: "wildcard", source: value, parts: patternPartsForSource(value, domain) };
+    } catch {
+      errors.push(diagnostic("search-field-pattern-invalid", start, start + value.length, { domain, value }));
+      return null;
+    }
+  }
   if (!hasConcreteInstantiation(value, domain, options)) {
     errors.push(diagnostic("search-field-pattern-invalid", start, start + value.length, { domain, value }));
     return null;
@@ -414,6 +431,10 @@ function parseFieldPatternBase(raw, domain, start, options, errors) {
 }
 
 function patternPartsForSource(source, domain) {
+  if (domain === "roman") {
+    const figures = romanFigureWildcard(source);
+    if (figures) return [...wildcardParts(figures.prefix), figures.part, ...wildcardParts(figures.suffix)];
+  }
   const relatives = domain === "chord"
     ? [...source.matchAll(/\((-?\d+)\)/g)].map((match) => ({
         value: Number(match[1]),
@@ -861,6 +882,7 @@ function patternWorkScore(pattern) {
   if (["wildcard", "relative-wildcard", "choice-pattern"].includes(pattern.kind)) {
     const visit = (parts) => parts.reduce((sum, part) => sum + 1
       + (["one", "many", "many1", "relative"].includes(part.kind) ? 2 : 0)
+      + (part.kind === "roman-figure-list" ? part.min + part.figures.length : 0)
       + (part.kind === "choice" ? part.branches.reduce((branchSum, branch) => branchSum + visit(branch), part.branches.length * 2) : 0), 0);
     return 2 + visit(pattern.parts ?? []);
   }

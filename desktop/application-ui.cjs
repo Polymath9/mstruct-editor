@@ -1,4 +1,4 @@
-const TECHNICAL_DOCUMENTATION_URL = "https://doi.org/10.5281/zenodo.23637500";
+const TECHNICAL_DOCUMENTATION_URL = "https://zenodo.org/records/23637499";
 const copy = {
   zh: {
     independent: "独立文件", addCopy: "添加副本到项目库…", dropFolder: "将这个文件夹添加为本地项目库？", addLibrary: "添加项目库",
