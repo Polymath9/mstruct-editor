@@ -664,7 +664,7 @@ class ChordParser {
     if (options.allowAdd && this.startsWith("add")) {
       const keyword = this.consume("add");
       addSegment(segments, "add", "keyword", keyword.start, keyword.end);
-      const allowed = new Set(["b2", "2", "b3", "3", "4", "#4", "b5", "5", "#5", "b6", "6", "b7", "7", "b8", "b9", "9", "#9", "b10", "10", "11", "#11", "b12", "12", "b13", "13", "#13", "b15", "#15"]);
+      const allowed = new Set(["b2", "2", "b3", "3", "4", "#4", "b5", "5", "#5", "b6", "6", "b7", "7", "b8", "b9", "9", "#9", "b10", "10", "b11", "11", "#11", "b12", "12", "b13", "13", "#13", "b15", "#15"]);
       const list = this.intervalList(allowed);
       this.searchLists.push({ kind: "add", start: list.start, end: list.end, items: list.parts.map((part) => part.value) });
       this.assertAscending(list.parts);

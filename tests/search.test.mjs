@@ -466,6 +466,15 @@ test("formal and legacy altered tensions share semantics and list wildcards are 
   assert.equal(search(projection, "C[nf:*]|*").length, 1);
 });
 
+test("added flat elevenths are searchable by spelling, wildcard and pitch class", () => {
+  const projection = compile("{BN:1}{D:1}{TS:adlib}Cmaddb11|,Cmadd(9,b11)|,Caddb11no3|,Cmadd11|;");
+  for (const [query, count] of [
+    ["Cmaddb11|*", 1], ["Cmadd(?,b11)|*", 1], ["Cmadd(*)|*", 3],
+    ["Caddb11no3|*", 1], ["C[notes:0,3,4,7]|*", 1],
+  ]) assert.equal(search(projection, query).length, count, query);
+  assert.equal(parseMstructSearchQuery("Caddb11|*", options).ok, false);
+});
+
 test("relative chord notes share one mod-12 offset across events and all chord-note roles", () => {
   const progression = compile("{BN:1}{D:1}{TS:adlib}{TC:C}C#m|i,D#m|ii,F|I,C/GonD/A|I;");
   assert.equal(search(progression, "(1)m|*,(3)m|*,(5)|*").length, 1);
