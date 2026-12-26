@@ -66,16 +66,17 @@ export function setupProfileManager({ service, button, enabled, tr, errorMessage
     for (const item of state.installed) identities.set(JSON.stringify([item.profileId, item.bundleHash]), { ...item, installed: true });
     for (const line of state.index?.lines ?? []) {
       const identity = { profileId: line.profileId, bundleHash: line.currentHash };
-      identities.set(JSON.stringify([identity.profileId, identity.bundleHash]), { ...identity, version: line.version, deprecatedAt: line.deprecatedAt,
+      identities.set(JSON.stringify([identity.profileId, identity.bundleHash]), { ...identity, version: line.version, currentHash: line.currentHash, deprecatedAt: line.deprecatedAt,
         installed: identities.has(JSON.stringify([identity.profileId, identity.bundleHash])) });
     }
-    choices = [...new Map([...identities.values()].map((choice) => [choice.profileId, choice])).values()];
+    choices = service.choices(identities.values());
     selection.replaceChildren(); installed.replaceChildren();
     for (const choice of identities.values()) if (choice.installed) node("li", `${choice.profileId}\n${choice.bundleHash}`, installed);
     choices.forEach((choice, i) => {
-      const option = node("option", `${choice.version} · ${tr(choice.installed ? "profileInstalled" : "profileNeedsDownload")}${choice.deprecatedAt ? ` · ${tr("profileDeprecated")}` : ""}`, selection);
+      const option = node("option", `${choice.version} · ${tr(choice.installed ? "profileInstalled" : "profileNeedsDownload")}${choice.readOnly ? ` · ${tr("profileDeprecated")}` : ""}`, selection);
       option.value = String(i);
-      if (state.index?.default?.profileId === choice.profileId && state.index.default.bundleHash === choice.bundleHash) option.selected = true;
+      option.disabled = choice.readOnly;
+      if (!choice.readOnly && state.index?.default?.profileId === choice.profileId && state.index.default.bundleHash === choice.bundleHash) option.selected = true;
     });
     const identity = getDocumentIdentity?.();
     current.textContent = identity ? `${identity.profileId}\n${identity.bundleHash}` : tr("profileUnassigned");
@@ -111,10 +112,11 @@ export function setupProfileManager({ service, button, enabled, tr, errorMessage
   async function confirmOpenMigration(offer) {
     const { modal: prompt, body: promptBody, footer: buttons, dismiss } = shell(tr("profileOpenMigrationTitle"));
     node("p", tr("profileOpenMigrationHelp", { from: offer.fromVersion, to: offer.toVersion }), promptBody, "profile-message");
+    if (offer.fromVersion.startsWith("1.0.")) node("p", tr("profileSeventhChange"), promptBody, "profile-message");
     const message = node("p", "", promptBody, "profile-status");
     message.setAttribute("role", "status");
     const cancel = control(tr("cancel"), buttons);
-    const original = control(tr(offer.hasOriginal ? "profileOpenOriginal" : "profileReadOnly"), buttons);
+    const original = control(tr("profileReadOnly"), buttons);
     const migrate = control(tr("profileOpenMigrate", { version: offer.toVersion }), buttons, true);
     let result = { cancelled: true };
     const finish = value => { result = value; prompt.close(); };
@@ -127,7 +129,6 @@ export function setupProfileManager({ service, button, enabled, tr, errorMessage
         const migrated = await offer.migrate();
         if (!prompt.open) return;
         if (migrated.errors) message.textContent = migrated.errors.map(errorMessage).join("\n");
-        else if (migrated.structureChanged) message.textContent = tr("profileOpenMigrationChanged");
         else finish(migrated);
       } catch (error) { if (prompt.open) message.textContent = errorMessage(error); }
       finally { migrate.disabled = false; }
@@ -147,7 +148,7 @@ export function setupProfileManager({ service, button, enabled, tr, errorMessage
     const { label: pickLabel, input: pick } = field(tr("profileNewChoice"), "select", promptBody);
     let options;
     async function loadOptions() {
-      options = (await service.state()).installed;
+      options = service.choices((await service.state()).installed).filter(item => !item.readOnly);
       pick.replaceChildren();
       options.forEach((identity, i) => { const option = node("option", identity.version, pick); option.value = String(i); });
     }

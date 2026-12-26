@@ -1,6 +1,6 @@
 import { parseMstructDocument, serializeMstructDocument } from "./mstruct-document.js";
 import { compileProfileDocument } from "./profile-document.js";
-import { readProfileIdentity } from "./profile-schema.js";
+import { readProfileIdentity, isOfficialPatchUpgrade } from "./profile-schema.js";
 import { verifyMstructProfile, sha256, canonicalJson } from "./profile.js";
 import { createProfileSearchVocabulary, parseProfileSearchQuery } from "./profile-search.js";
 import { matchMstructSearchQuery } from "./mstruct-search-match.js";
@@ -63,14 +63,16 @@ export async function buildLibraryIndex({ files, sources = {}, cached, resolvePr
       const identity = readProfileIdentity(metadata);
       if (!identity) throw Error("profile-assignment-required");
       const candidateProfile = await resolveProfile(identity);
-      const profile = await verifyMstructProfile(candidateProfile, { ...identity, bundleHash: candidateProfile.manifest.bundleHash });
+      const profileId = isOfficialPatchUpgrade(identity.profileId, candidateProfile.manifest.profileId)
+        ? candidateProfile.manifest.profileId : identity.profileId;
+      const profile = await verifyMstructProfile(candidateProfile, { ...identity, profileId, bundleHash: candidateProfile.manifest.bundleHash });
       const key = `${profile.manifest.profileId}:${profile.manifest.bundleHash}`;
       entry.usedProfileHash = profile.manifest.bundleHash;
       const installed = builds.get(key);
       if (installed) entry.family = installed.semanticFamily;
       else {
         const compatible = [];
-        for (const build of builds.values()) if (build.profile.manifest.profileId === identity.profileId
+        for (const build of builds.values()) if (build.profile.manifest.profileId === profileId
           && (await compareMstructProfiles(build.profile, profile)).semanticCompatible) compatible.push(build);
         // Only combine a family when every member agrees; same-name incompatible rules compile separately.
         const candidate = compatible.find(build => [...builds.values()].filter(other => other.semanticFamily === build.semanticFamily).every(other => compatible.includes(other)));
@@ -82,7 +84,7 @@ export async function buildLibraryIndex({ files, sources = {}, cached, resolvePr
       if (old?.hash === file.hash && old.configHash === configHash && old.status === "ready") {
         entries.push({ ...old, origin: entry.origin, family: entry.family, nameMismatch: entry.nameMismatch }); continue;
       }
-      const result = compileProfileDocument({ ...document, metadata: { ...metadata, mstructProfileHash: profile.manifest.bundleHash } }, profile);
+      const result = compileProfileDocument({ ...document, metadata: { ...metadata, mstructProfileId: profileId, mstructProfileHash: profile.manifest.bundleHash } }, profile);
       if (!result.ok) { entry.diagnostics = result.errors; throw Error("library-parse"); }
       const index = await buildAnalysisSearchIndex({ analysisId: i, songId: 0, documentText: file.text, parsed: result, globalTags: result.globalTags, configHash });
       Object.assign(entry, { configHash, projection: JSON.parse(index.eventStreamJson), status: "ready" });

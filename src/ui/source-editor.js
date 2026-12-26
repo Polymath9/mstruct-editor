@@ -22,6 +22,13 @@ export function highlightSourceSyntax(value) {
 
 export function createSourceEditor({ sourceInput, highlightLayer, lineWrapMeasure, lineGutter, getEditorSettings,
   formatDiagnostic = (diagnostic) => diagnostic.message ?? diagnostic.code }) {
+  // A horizontal scrollbar shortens the textarea viewport but not the gutter.
+  function syncGutter() {
+    const extra = Math.max(0, sourceInput.offsetHeight - sourceInput.clientHeight);
+    if (Number.isFinite(extra)) lineGutter.style.setProperty("--source-scrollbar", extra + "px");
+    lineGutter.scrollTop = sourceInput.scrollTop;
+  }
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncGutter).observe(sourceInput);
   let tooltip = null;
   function hideTooltip() {
     if (tooltip) tooltip.hidden = true;
@@ -122,7 +129,7 @@ export function createSourceEditor({ sourceInput, highlightLayer, lineWrapMeasur
     lineGutter.innerHTML = labels
       .map((label, index) => `<span style="height:${visualLineCounts[index] * 1.7}em">${label}</span>`)
       .join("");
-    lineGutter.scrollTop = sourceInput.scrollTop;
+    syncGutter();
     return labels;
   }
 

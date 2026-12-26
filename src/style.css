@@ -874,6 +874,7 @@ body.mstruct-viewer.renderer-fullscreen-external .renderer-canvas { min-block-si
 .editor-layout { --toolbox-height: 25%; height: 100%; min-height: 0; display: grid; grid-template-rows: minmax(210px, 1fr) 11px var(--toolbox-height); }
 .code-editor { --code-block-inset: 1.43em; --code-inline-inset: 1.57em; min-height: 0; display: grid; grid-template-columns: 3.43em minmax(0, 1fr); overflow: hidden; background: #fbfcfa; font-size: 14px; }
 .line-gutter { min-height: 0; overflow: hidden; padding-block: var(--code-block-inset); border-right: 1px solid #e7ede7; background: #f5f8f3; color: #a1ada5; font-family: "MStruct Text Accidentals", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 14px; line-height: 1.7; text-align: right; }
+.line-gutter::after { content: ""; display: block; height: var(--source-scrollbar, 0px); }
 .line-gutter span { display: block; height: 1.7em; line-height: 1.7; padding-inline-end: .86em; }
 .code-scroll { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .highlight-layer, #sourceInput { position: absolute; inset: 0; width: 100%; min-width: 100%; min-height: 100%; padding: var(--code-block-inset) var(--code-inline-inset); margin: 0; border: 0; font-family: "MStruct Text Accidentals", ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 14px; line-height: 1.7; tab-size: 2; white-space: pre; }

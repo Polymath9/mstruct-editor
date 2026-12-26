@@ -11,7 +11,7 @@ const { setupLibraryIpc } = require("./library-ipc.cjs");
 const { setupFileLaunch } = require("./file-launch.cjs");
 const { setupFileAssociation } = require("./file-association.cjs");
 const { setupDesktopAudio } = require("./library-audio.cjs");
-const { createDesktopLocale, applicationMenuTemplate, openCurrentDocumentDirectory, TECHNICAL_DOCUMENTATION_URL } = require("./application-ui.cjs");
+const { createDesktopLocale, applicationMenuTemplate, openCurrentDocumentDirectory, TECHNICAL_DOCUMENTATION_URL, RULESET_REFERENCE_URL } = require("./application-ui.cjs");
 const { createApplicationMenu } = require("./application-menu.cjs");
 const { createDocumentTransition } = require("./document-transition.cjs");
 const { setupVideoExport } = require("./video-export.cjs");
@@ -731,6 +731,7 @@ function showAbout() {
 const applicationMenu = createApplicationMenu({ Menu, ipcMain, assertTrustedSender, getWindow: () => mainWindow, quit: () => app.quit(),
   createTemplate: () => applicationMenuTemplate({ tr: nativeTr, locale: desktopLocale.get(), sendDocumentCommand, showThirdPartyNotices, showAbout, hasDocument: documentActive, hasDocumentPath: Boolean(currentDocumentPath),
     openCurrentDirectory: () => { void openCurrentDocumentDirectory({ filePath: currentDocumentPath, shell, dialog, tr: nativeTr }); },
+    openRulesetReference: () => { void shell.openExternal(RULESET_REFERENCE_URL).catch(error => console.error(error)); },
     openTechnicalDocumentation: () => { void shell.openExternal(TECHNICAL_DOCUMENTATION_URL).catch(error => console.error(error)); },
     independent: Boolean(currentDocumentPath && /\.mstruct$/i.test(currentDocumentPath) && !libraryIpc.projects.owner(currentDocumentPath)),
     recentDocuments: recentDocuments.list().map(item => ({ ...item, project: projectLabel(recentDocuments.get(item.id)) })),

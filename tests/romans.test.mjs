@@ -261,12 +261,31 @@ test("enforces tonal restrictions, advanced seventh requirements, sus figures, a
   assert.throws(() => parse("bvii+"), (error) => error.code === "advanced-third-quality");
 });
 
+test("V+ inherits a minor seventh and V+M specifies a major seventh only on V", () => {
+  for (const mode of ["M", "m"]) {
+    for (const suffix of ["7", "65", "43", "42"]) {
+      assert.ok(parse("V+" + suffix, mode).structure.values.includes("4"));
+      assert.ok(parse("V+M" + suffix, mode).structure.values.includes("#4"));
+      assert.ok(parse("V+" + suffix + "/V", mode).structure.values.includes("1"));
+      assert.ok(parse("V+M" + suffix + "/V", mode).structure.values.includes("#1"));
+    }
+    assert.ok(parse("I+7", mode).structure.values.includes("7"));
+    assert.ok(parse("V+7sus", mode).structure.values.includes("4"));
+    for (const invalid of ["V+M", "V+M6", "V+M7sus", "V+M[7]"]) assert.throws(() => parse(invalid, mode));
+  }
+});
+
 test("ordinary Roman recommendations do not restrict third-compatible advanced qualities", () => {
   const compatible = { M: ["+", "DM", "M"], D: ["+", "DM", "M"], m: ["o", "ho", "oM", "M"] };
   for (const basic of config.basics.values()) for (const advanced of config.advanced.values()) {
     if (!advanced.token) continue;
     const source = basic.roman + advanced.token + (advanced.requiresSeventh ? "7" : "");
     const mode = basic.tonalMode || "M";
+    if (advanced.token === "+M") {
+      if (basic.roman === "V") assert.equal(parse(source, mode).warnings.length, 0);
+      else assert.throws(() => parse(source, mode), error => error.code === "advanced-not-allowed", source);
+      continue;
+    }
     if (!compatible[basic.quality].includes(advanced.token)) {
       assert.throws(() => parse(source, mode), error => error.code === "advanced-third-quality", source);
       continue;
@@ -367,7 +386,7 @@ test("Roman warnings keep exact ranges in ordinary, annotated and dual-Roman eve
 
 test("validates editable Roman CSV tables as one cross-referenced configuration", () => {
   assert.equal(config.basics.size, 34);
-  assert.equal(config.advanced.size, 7);
+  assert.equal(config.advanced.size, 8);
   assert.equal(config.figuredBass.size, 10);
   assert.equal(config.specials.size, 24);
   assert.equal(config.specials.get("cto7").structure, null);

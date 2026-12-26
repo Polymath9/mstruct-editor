@@ -3,7 +3,7 @@ import { buildLibraryIndex, searchLibrary, renameLibraryAnalysis, validateLibrar
 import { createEmptyMetadata, serializeMstructDocument } from "../core/mstruct-document.js";
 import { serializeSearchVocabulary, deserializeSearchVocabulary } from "../core/profile-search.js";
 import { AUTHORING_APP_VERSION } from "./authoring-version.js";
-import { getEmbeddedMstructProfile } from "./embedded-profile.js";
+
 import { prepareLibraryMigration } from "../core/library-migration.js";
 import { libraryCopy } from "../ui/library-copy.js";
 
@@ -66,8 +66,8 @@ export function setupDesktopLibrary({ api, profiles, locale, session, copyInfo, 
     scan: () => run(() => rescan()), rebuild: () => run(() => rescan(true)),
     migrate: () => run(async () => {
       await rescan();
-      const bundled = await getEmbeddedMstructProfile();
-      const available = (await profiles.state()).installed;
+      const bundled = await profiles.recommended();
+      const available = profiles.choices((await profiles.state()).installed).filter(item => !item.readOnly);
       const identity = await ui.migrationTarget(available, bundled.manifest);
       if (!identity) return;
       const target = await profiles.resolve({ ...identity, formatVersion: identity.formatVersion });

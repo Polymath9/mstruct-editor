@@ -1,18 +1,17 @@
 import { verifyMstructProfile } from "../core/profile.js";
-import { readProfileIdentity, parseProfileId, isProfileHash, MstructProfileError, INITIAL_PROFILE_ID, OFFICIAL_PROFILE_NAMESPACE } from "../core/profile-schema.js";
+import { readProfileIdentity, parseProfileId, isProfileHash, isOfficialPatchUpgrade, MstructProfileError, OFFICIAL_PROFILE_NAMESPACE } from "../core/profile-schema.js";
 import { assignDocumentProfile, compileProfileDocument } from "../core/profile-document.js";
 import { rebindDocumentProfile } from "../core/profile-rebind.js";
 import { parseMstructDocument } from "../core/mstruct-document.js";
-import { compareMstructProfiles } from "../core/profile-diff.js";
-import { reportDocumentProfileMigration } from "../core/profile-migration.js";
 
-const key = (identity) => JSON.stringify([identity.profileId, identity.bundleHash]);
-// This exact official pair was checked during the 1.0.1 release. It allows an
-// explicit migration on a clean offline installation without the old build.
-const OFFLINE_MIGRATION = {
-  from: "sha256:751637279628bf6816ddb1892455066b5006801d274ed4abc2957c798f8c9cc2",
-  to: "sha256:a165b28028bd760ba7e6135ca202b594a43f8a3bd56fde4a5e58cc0404c420ba",
-};
+// Only official versions share the x.y compatibility promise. Custom IDs remain independent.
+function officialVersion(identity) {
+  const { namespace, version } = parseProfileId(identity.profileId);
+  return namespace === OFFICIAL_PROFILE_NAMESPACE ? version.split(".").map(Number) : null;
+}
+const key = identity => JSON.stringify([identity.profileId, identity.bundleHash]);
+const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
 export function validateProfileIndex(input) {
   if (!input || !Array.isArray(input.lines) || input.lines.length > 1000) throw new MstructProfileError("profile-manifest-unsupported");
   const seen = new Set();
@@ -30,12 +29,16 @@ export function validateProfileIndex(input) {
 }
 
 /** Both native I/O and the embedded baseline are injected; no platform globals. */
-export function createStandaloneProfiles({ platform, embeddedProfile, authoringAppVersion }) {
+export function createStandaloneProfiles({ platform, embeddedProfile, historicalProfiles = [], authoringAppVersion }) {
   const cache = new Map();
   let state = { url: "", index: null, installed: [] }, selected = null, baseline;
   const ready = (async () => {
     baseline = await verifyMstructProfile(await embeddedProfile());
     cache.set(key(baseline.manifest), baseline);
+    for (const snapshot of historicalProfiles) {
+      const historical = await verifyMstructProfile(snapshot);
+      cache.set(key(historical.manifest), historical);
+    }
     if (platform) {
       try {
         state = await platform.profileState();
@@ -68,7 +71,41 @@ export function createStandaloneProfiles({ platform, embeddedProfile, authoringA
     if (download && platform && state.url) return install(await platform.profileFetch(identity), identity);
     throw new MstructProfileError("profile-missing", identity);
   }
+  function obsolete(identity) {
+    const v = officialVersion(identity), current = officialVersion(baseline.manifest);
+    return Boolean(v && current && (v[0] < current[0] || (v[0] === current[0] && v[1] < current[1])));
+  }
+  function seriesHead(identity) {
+    const v = officialVersion(identity);
+    if (!v) return identity;
+    let head = identity;
+    for (const { manifest } of cache.values()) {
+      if (isOfficialPatchUpgrade(head.profileId, manifest.profileId)) head = manifest;
+    }
+    return head;
+  }
+  function writable(identity) {
+    return !obsolete(identity) && seriesHead(identity).profileId === identity.profileId
+      && !state.index?.lines.some(line => line.profileId === identity.profileId && line.deprecatedAt);
+  }
+  function checkWritable(identity) {
+    if (!writable(identity)) throw new MstructProfileError("profile-identity-mismatch", identity);
+  }
+  function choices(items) {
+    const visible = new Map();
+    for (const item of items) {
+      const version = officialVersion(item);
+      const group = version ? version.slice(0, 2).join(".") : item.profileId;
+      const previous = visible.get(group);
+      if (previous && version && compare(version, officialVersion(previous)) < 0) continue;
+      if (previous?.profileId === item.profileId && !item.currentHash
+        && (previous.bundleHash === baseline.manifest.bundleHash || previous.currentHash)) continue;
+      visible.set(group, { ...item, readOnly: !writable(item) });
+    }
+    return [...visible.values()].sort((a,b) => Number(a.readOnly) - Number(b.readOnly));
+  }
   async function resolveForEditing(identity) {
+    identity = seriesHead(identity);
     const current = state.index?.lines.find((line) => line.profileId === identity.profileId);
     const preferred = current ? { ...identity, bundleHash: current.currentHash } : null;
     const candidates = new Map([preferred, baseline.manifest, identity, ...[...cache.values()].map((p) => p.manifest)]
@@ -90,40 +127,39 @@ export function createStandaloneProfiles({ platform, embeddedProfile, authoringA
     if (!document.ok) return null;
     let identity;
     try { identity = readProfileIdentity(document.metadata); } catch { return null; }
-    if (identity?.profileId !== INITIAL_PROFILE_ID
-      || baseline.manifest.profileId !== `${OFFICIAL_PROFILE_NAMESPACE}/rulesets/1.0.1`
-      || identity.formatVersion !== baseline.manifest.formatVersion) return null;
-
-    const audited = identity.bundleHash === OFFLINE_MIGRATION.from && baseline.manifest.bundleHash === OFFLINE_MIGRATION.to;
-    const previous = await resolve(identity, { download: false }).catch(() => null);
-    if (!audited) {
-      if (!previous) return null;
-      const diff = await compareMstructProfiles(previous, baseline);
-      if (!diff.semanticCompatible || !diff.authoringCompatible) return null;
-    }
+    if (!identity || !obsolete(identity) || identity.formatVersion !== baseline.manifest.formatVersion) return null;
+    const target = await resolveForEditing(baseline.manifest);
+    const original = await prepareOpen(source);
     return {
       fromVersion: parseProfileId(identity.profileId).version,
-      toVersion: baseline.manifest.version,
-      openOriginal: previous ? () => ({ source, changed: false })
-        : () => ({ source, error: new MstructProfileError("profile-missing", identity) }),
-      hasOriginal: Boolean(previous),
+      toVersion: target.manifest.version,
+      openOriginal: () => original,
+      hasOriginal: !original.error,
       async migrate() {
-        const rebound = rebindDocumentProfile(source, baseline);
+        const rebound = rebindDocumentProfile(source, target);
         if (!rebound.document.ok) return { errors: rebound.document.errors };
-        if (previous && !audited) {
-          const report = await reportDocumentProfileMigration(source, baseline, async () => previous);
-          if (!report.ok) return { errors: report.errors };
-          if (report.structureStatus === "changed") return { structureChanged: true };
-        } else {
-          const compiled = compileProfileDocument(rebound.document, baseline);
-          if (!compiled.ok) return { errors: compiled.errors };
-        }
+        const compiled = compileProfileDocument(rebound.document, target);
+        if (!compiled.ok) return { errors: compiled.errors };
         return { source: rebound.source, changed: true };
       },
     };
   }
+  async function prepareOpen(source) {
+    await ready;
+    const document = parseMstructDocument(source);
+    if (!document.ok) return { source, error: { code: "profile-assignment-required" } };
+    let identity;
+    try {
+      identity = readProfileIdentity(document.metadata);
+      if (!identity) return { source, assignmentRequired: true };
+      const target = await resolveForEditing(identity);
+      const updated = target.manifest.bundleHash !== identity.bundleHash || target.manifest.profileId !== identity.profileId;
+      return { source: updated ? rebindDocumentProfile(source, target).source : source, changed: false,
+        rulesUpdated: updated, readOnly: !writable(target.manifest) };
+    } catch (error) { return { source, error: error.code ? error : new MstructProfileError("profile-missing", identity ?? {}) }; }
+  }
   return {
-    ready, resolve, install, offerOpenMigration,
+    ready, resolve, install, offerOpenMigration, prepareOpen, choices,
     async resolveForIndex(identity) {
       try { return await resolve(identity); }
       catch { return resolveForEditing(identity); }
@@ -132,32 +168,21 @@ export function createStandaloneProfiles({ platform, embeddedProfile, authoringA
     async configure(url) { await ready; await platform.profileConfigure(url); const saved = await platform.profileState(); state.url = saved.url; state.index = saved.index ? validateProfileIndex(saved.index) : null; },
     async refresh() { await ready; const index = validateProfileIndex(await platform.profileFetch()); await platform.profileSaveIndex(index); state.index = index; return index; },
     async import() { await ready; const candidate = await platform.profileImport(); return candidate ? install(candidate) : null; },
-    async select(identity) { const profile = await resolve({ ...identity, formatVersion: 1 }); selected = profile.manifest; return profile; },
+    async select(identity) { await ready; checkWritable(identity); const profile = await resolve({ ...identity, formatVersion: 1 }); selected = profile.manifest; return profile; },
     async recommended() {
       await ready;
-      if (selected) return resolve({ ...selected, formatVersion: 1 });
+      if (selected && writable(selected)) return resolve({ ...selected, formatVersion: 1 });
       const pointer = state.index?.default;
-      if (pointer) {
+      if (pointer && writable(pointer)) {
         try { return await resolve({ ...pointer, formatVersion: 1 }); } catch { /* New offline documents can use the embedded formal baseline. */ }
       }
-      return baseline;
+      return resolveForEditing(baseline.manifest);
     },
-    async prepareOpen(source) {
+    async assign(source, candidate) {
       await ready;
-      const document = parseMstructDocument(source);
-      if (!document.ok) return { source, error: { code: "profile-assignment-required" } };
-      let identity;
-      try {
-        identity = readProfileIdentity(document.metadata);
-        if (!identity) return { source, assignmentRequired: true };
-        const target = await resolveForEditing(identity);
-        if (target.manifest.bundleHash !== identity.bundleHash) {
-          // A same-version rules refresh is runtime preparation, not a user edit.
-          return { source: rebindDocumentProfile(source, target).source, changed: false, rulesUpdated: true };
-        }
-        return { source, changed: false };
-      } catch (error) { return { source, error: error.code ? error : new MstructProfileError("profile-missing", identity ?? {}) }; }
+      const target = candidate ?? await this.recommended();
+      checkWritable(target.manifest);
+      return assignDocumentProfile(source, target, authoringAppVersion);
     },
-    async assign(source, candidate) { return assignDocumentProfile(source, candidate ?? await this.recommended(), authoringAppVersion); },
   };
 }

@@ -309,7 +309,7 @@ test("display-only edits are patch, pure additions minor, changed duration/struc
     assert.equal(diff.tables.length, 13);
     assert.equal(diff.semanticLevel, level);
     assert.equal(diff.authoringLevel, "none");
-    assert.equal(diff.suggestedVersion, { patch: "1.0.1", minor: "1.0.1", major: "2.0.0" }[level]);
+    assert.equal(diff.suggestedVersion, { patch: "1.0.1", minor: "1.0.1", major: "1.1.0" }[level]);
     if (level === "patch") assert.equal(next.manifest.semanticCompatibilityHash, builtin.manifest.semanticCompatibilityHash);
   }
 });

@@ -27,7 +27,7 @@ function tableDiff(name, before, after, contentChanged) {
 
 export function nextProfileVersion(version, level) {
   const [major, minor, patch] = version.split(".").map(Number);
-  if (level === "major") return `${major + 1}.0.0`;
+  if (level === "major") return `${major}.${minor + 1}.0`;
   if (level === "patch" || level === "minor") return `${major}.${minor}.${patch + 1}`;
   return version;
 }

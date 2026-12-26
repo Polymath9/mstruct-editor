@@ -137,6 +137,7 @@ function applyInterfaceLocale() {
 const sourceInput = document.querySelector("#sourceInput");
 const highlightLayer = document.querySelector("#highlightLayer");
 const lineGutter = document.querySelector("#lineGutter");
+const migrateReadOnly = document.querySelector("#migrateReadOnly");
 const lineWrapMeasure = document.querySelector("#lineWrapMeasure");
 const rendererCanvas = document.querySelector("#rendererCanvas");
 const renderStatus = document.querySelector("#renderStatus");
@@ -218,7 +219,7 @@ if (!hostedMode) {
   ({ service: standaloneProfiles, ui: profileManagerUi } = setupStandaloneProfileRuntime({ platform: desktopApi,
     button: document.querySelector("#profileManagerButton"), tr, documentErrorMessage,
     getDocumentIdentity: () => { try { return readProfileIdentity(metadata); } catch { return null; } },
-    isReadOnly: () => Boolean(documentProfile.error),
+    isReadOnly: () => Boolean(documentProfile.error) || sourceInput.readOnly,
     retryDocument: () => loadMstructText(serializeMstructDocument({ metadata, main: sourceInput.value, comments }), parentDocumentName),
   }));
   applicationSettingsUi = setupDesktopAppearance({ desktopApi, button: document.querySelector("#applicationSettingsButton"), tr,
@@ -636,7 +637,7 @@ function renderSource({ preserveScroll = false } = {}) {
     globalOffset: Number.isInteger(normalizedOffset) ? normalizedOffset : 0,
     userOffset: chordPreferences.globalPlaybackOffset,
   });
-  timelineEditorUi?.updateDocument({ isStableTempo });
+  timelineEditorUi?.updateDocument({ isStableTempo, readOnly: sourceInput.readOnly });
   if (rendererScroll) {
     window.requestAnimationFrame(() => {
       rendererCanvas.scrollLeft = rendererScroll.left;
@@ -696,6 +697,8 @@ async function resetToBlankDocument({ announce = true } = {}) {
   const nextMetadata = normalizeMetadata({ ...createEmptyMetadata(), mstructFormatVersion: "1", mstructProfileId: builtin.manifest.profileId, mstructProfileHash: builtin.manifest.bundleHash, authoringAppVersion: AUTHORING_APP_VERSION });
   await documentProfile.load(nextMetadata, builtin);
   sourceInput.disabled = false;
+  sourceInput.readOnly = false;
+  migrateReadOnly.hidden = true;
   metadataButton.disabled = false;
   commentsButton.disabled = false;
   exportButton.disabled = false;
@@ -731,14 +734,17 @@ const loadMstructText = createAnalysisDocumentLoader({
   hostedMode, profileSession: documentProfile, prepareStandalone: (source) => profileManagerUi.prepareOpen(source),
   getMetadata: () => metadata, metadataAfterImport,
   setError: (error) => setHostStatus(documentErrorMessage(error), false),
-  applyDocument: (documentResult, importedMetadata, name) => {
+  applyDocument: (documentResult, importedMetadata, name, prepared) => {
     setTransposition(null, { refresh: false });
     metadata = importedMetadata;
     sourceInput.disabled = isHostedViewer || Boolean(documentProfile.error);
-    metadataButton.disabled = isHostedViewer || Boolean(documentProfile.error);
-    commentsButton.disabled = isHostedViewer || Boolean(documentProfile.error);
-    exportButton.disabled = !hostedMode && Boolean(documentProfile.error);
-    document.querySelector("#toolbox").inert = Boolean(documentProfile.error);
+    sourceInput.readOnly = Boolean(prepared?.readOnly);
+    migrateReadOnly.hidden = !sourceInput.readOnly;
+    if (prepared?.changed) savedDocumentSignature = null;
+    metadataButton.disabled = sourceInput.disabled || sourceInput.readOnly;
+    commentsButton.disabled = sourceInput.disabled || sourceInput.readOnly;
+    exportButton.disabled = !hostedMode && (sourceInput.disabled || sourceInput.readOnly);
+    document.querySelector("#toolbox").inert = sourceInput.disabled || sourceInput.readOnly;
     parentDocumentName = String(name || parentDocumentName);
     comments = normalizeComments(documentResult.comments);
     resetMetadataDraft();
@@ -754,7 +760,7 @@ const loadMstructText = createAnalysisDocumentLoader({
 });
 
 function insertAtCursor(value) {
-  if (sourceInput.disabled) return;
+  if (sourceInput.disabled || sourceInput.readOnly) return;
   const start = sourceInput.selectionStart;
   const end = sourceInput.selectionEnd;
   sourceInput.setRangeText(value, start, end, "end");
@@ -817,7 +823,7 @@ if (!isHostedViewer) {
     suggestedName: () => createMstructFileName(metadata),
     markSaved: markDocumentSaved,
     markSavedAfterIo: !hostedMode,
-    canSave: () => !documentProfile.error && !desktopWorkspace?.browsing,
+    canSave: () => !sourceInput.readOnly && !documentProfile.error && !desktopWorkspace?.browsing,
     afterNew: () => { timelineEditorUi?.setFiles([]); desktopWorkspace?.newDocument(); },
     afterIo: result => { parentDocumentName = String(result?.name || parentDocumentName); },
     beforeOpen: opened => desktopWorkspace?.prepare(opened),
@@ -827,6 +833,9 @@ if (!isHostedViewer) {
     tr,
   });
 }
+migrateReadOnly.addEventListener("click", () => {
+  if (sourceInput.readOnly) void loadMstructText(serializeMstructDocument({ metadata, main: sourceInput.value, comments }), parentDocumentName);
+});
 metadataButton.addEventListener("click", openMetadataDialog);
 commentsButton.addEventListener("click", commentDialogUi.openCommentDialog);
 editorSettingsButton.addEventListener("click", () => editorSettingsDialog.showModal());

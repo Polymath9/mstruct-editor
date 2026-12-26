@@ -44,7 +44,7 @@ export function createToolbox({ root, sourceInput, getLocale, onChange, tr, init
   const secondaryScrollTopByPrimary = new Map();
 
   function insertEvent(entry) {
-    if (sourceInput.disabled) return;
+    if (sourceInput.disabled || sourceInput.readOnly) return;
     const start = sourceInput.selectionStart;
     const end = sourceInput.selectionEnd;
     let inputObserved = false;

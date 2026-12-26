@@ -359,6 +359,18 @@ test("an extracted public package registers status/baselines, hides rules and pr
   assert.equal((await readExtractedPackage(root)).modified.length, 1);
   assert.equal(await store.adoptExtracted(extracted), false);
 });
+test("an offline official patch can index an older file without rebinding its metadata or crossing series", async () => {
+  const previous = await verifyMstructProfile(JSON.parse(await readFile(new URL("../src/config/official-profile-1.0.1.json", import.meta.url), "utf8")));
+  const source = (await assignDocumentProfile("{BN:1}{TS:adlib}{D:1}[C:C];", previous)).source;
+  const text = source.replace("rulesets/1.0.1", "rulesets/1.0.0");
+  const files = [{ path: "Legacy.mstruct", text, hash: digest(text) }];
+  const index = await buildLibraryIndex({ files, resolveProfile: async () => previous });
+  assert.equal(index.entries[0].status, "ready");
+  assert.match(index.entries[0].metadata.mstructProfileId, /1\.0\.0$/);
+  assert.equal((await buildLibraryIndex({ files, resolveProfile: async () => profile })).entries[0].status, "error");
+  assert.equal(files[0].text, text);
+});
+
 test("library indexing downloads missing exact rules then falls back offline within the same version without rewriting scores", async () => {
   const source = await document(), original = parseMstructDocument(source), oldHash = `sha256:${"f".repeat(64)}`;
   const text = serializeMstructDocument({ ...original, metadata: { ...original.metadata, mstructProfileHash: oldHash } }); let downloads = 0;

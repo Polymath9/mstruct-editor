@@ -1,4 +1,5 @@
-const TECHNICAL_DOCUMENTATION_URL = "https://zenodo.org/records/23637499";
+const TECHNICAL_DOCUMENTATION_URL = "https://doi.org/10.5281/zenodo.23637499";
+const RULESET_REFERENCE_URL = "https://doi.org/10.5281/zenodo.25658629";
 const copy = {
   zh: {
     independent: "独立文件", addCopy: "添加副本到项目库…", dropFolder: "将这个文件夹添加为本地项目库？", addLibrary: "添加项目库",
@@ -8,7 +9,7 @@ const copy = {
     openCurrentDirectory: "在浏览器中打开当前文件夹", openDirectoryFailed: "无法打开当前文件夹",
     videoCover: "生成视频封面…",
     language: "语言",
-    returnLibrary: "返回本地曲库", technicalDocumentation: "技术文档",
+    returnLibrary: "返回本地曲库", technicalDocumentation: "技术文档", rulesetReference: "规则参考手册",
     recentUnavailable: "无法打开最近文件", recentUnavailableDetail: "无法读取“{name}”。文件可能已被移动、删除或无法访问。",
     recentStorage: "无法保存最近文件记录", recentStorageDetail: "请确认本机用户数据目录可写。当前文档的打开或保存结果不受影响。",
     edit: "编辑", undo: "撤销", redo: "重做", cut: "剪切", copy: "复制", paste: "粘贴", selectAll: "全选",
@@ -34,7 +35,7 @@ const copy = {
     openCurrentDirectory: "Open Current Folder in File Explorer", openDirectoryFailed: "Could Not Open Current Folder",
     videoCover: "Generate Video Cover…",
     language: "Language",
-    returnLibrary: "Back to Local Library", technicalDocumentation: "Technical Documentation",
+    returnLibrary: "Back to Local Library", technicalDocumentation: "Technical Documentation", rulesetReference: "Official Ruleset Reference",
     recentUnavailable: "Recent File Unavailable", recentUnavailableDetail: "Could not read “{name}”. The file may have been moved, deleted, or become inaccessible.",
     recentStorage: "Could Not Save Recent Files", recentStorageDetail: "Check that the local user data folder is writable. The document was still opened or saved successfully.",
     edit: "Edit", undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select All",
@@ -73,7 +74,7 @@ async function openCurrentDocumentDirectory({ filePath, shell, dialog, tr }) {
   }
 }
 
-function applicationMenuTemplate({ tr, locale = "zh", sendDocumentCommand, showThirdPartyNotices, showAbout, openTechnicalDocumentation, openCurrentDirectory, recentDocuments = [], clearRecentDocuments, hasDocument = false, hasDocumentPath = false, independent = false, platform = process.platform }) {
+function applicationMenuTemplate({ tr, locale = "zh", sendDocumentCommand, showThirdPartyNotices, showAbout, openTechnicalDocumentation, openRulesetReference, openCurrentDirectory, recentDocuments = [], clearRecentDocuments, hasDocument = false, hasDocumentPath = false, independent = false, platform = process.platform }) {
   const command = (key, action, accelerator, enabled = true) => ({ id: action, label: tr(key), enabled, ...(accelerator ? { accelerator } : {}), click: () => sendDocumentCommand(action) });
   // Native shortcuts also travel with the themed menu model.
   const accelerators = { undo: "CmdOrCtrl+Z", redo: platform === "darwin" ? "Cmd+Shift+Z" : "Ctrl+Y", cut: "CmdOrCtrl+X", copy: "CmdOrCtrl+C", paste: "CmdOrCtrl+V", selectAll: "CmdOrCtrl+A",
@@ -100,7 +101,7 @@ function applicationMenuTemplate({ tr, locale = "zh", sendDocumentCommand, showT
     { id: "edit", label: tr("edit"), submenu: [role("undo", "undo", hasDocument), role("redo", "redo", hasDocument), separator(), role("cut", "cut", hasDocument), role("copy", "copy", hasDocument), role("paste", "paste", hasDocument), role("selectAll", "selectAll", hasDocument)] },
     { id: "view", label: tr("view"), submenu: [role("fullscreen", "togglefullscreen"), separator(), role("resetZoom"), role("zoomIn"), role("zoomOut")] },
     { id: "settings", label: tr("settings"), submenu: [command("applicationSettings", "application-settings"), command("editorSettings", "editor-settings")] },
-    { id: "help", label: tr("help"), submenu: [{ id: "help:documentation", label: tr("technicalDocumentation"), click: openTechnicalDocumentation }, separator(), { id: "help:licenses", label: tr("licenses"), click: showThirdPartyNotices }, separator(), { id: "help:about", label: tr("about"), click: showAbout }] },
+    { id: "help", label: tr("help"), submenu: [{ id: "help:documentation", label: tr("technicalDocumentation"), click: openTechnicalDocumentation }, { id: "help:ruleset", label: tr("rulesetReference"), click: openRulesetReference }, separator(), { id: "help:licenses", label: tr("licenses"), click: showThirdPartyNotices }, separator(), { id: "help:about", label: tr("about"), click: showAbout }] },
     { id: "language", label: tr("language"), submenu: [
       { id: "set-locale:zh", label: "中文", type: "radio", checked: locale === "zh", click: () => sendDocumentCommand("set-locale:zh") },
       { id: "set-locale:en", label: "English", type: "radio", checked: locale === "en", click: () => sendDocumentCommand("set-locale:en") },
@@ -108,4 +109,4 @@ function applicationMenuTemplate({ tr, locale = "zh", sendDocumentCommand, showT
   ];
 }
 
-module.exports = { createDesktopLocale, applicationMenuTemplate, openCurrentDocumentDirectory, TECHNICAL_DOCUMENTATION_URL };
+module.exports = { createDesktopLocale, applicationMenuTemplate, openCurrentDocumentDirectory, TECHNICAL_DOCUMENTATION_URL, RULESET_REFERENCE_URL };

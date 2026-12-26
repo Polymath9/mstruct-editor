@@ -150,33 +150,51 @@ test("another installed build in the same custom version line works offline but 
   assert.ok((await runtime.prepareOpen(missing.replace("{MSTRUCT_FORMAT_VERSION}1", "{MSTRUCT_FORMAT_VERSION}2"))).error);
 });
 
-test("the audited official file can be explicitly migrated offline from the open prompt", async () => {
-  const previous = await createMstructProfile({ profileId: "org.mstruct.official/rulesets/1.0.0", files: {
-    ...embedded.files, "roman-special.csv": embedded.files["roman-special.csv"].replace(/^(?:Fro3|Ito3),[^\n]+\n/gm, ""),
+const legacy = await verifyMstructProfile(JSON.parse(await readFile(new URL("../src/config/official-profile-1.0.1.json", import.meta.url), "utf8")));
+test("old official series is offline, read-only and excluded from new documents despite a stale registry", async () => {
+  const old = legacy.manifest;
+  const f = platformFixture({ lines: [{ ...old, currentHash: old.bundleHash }], default: old });
+  const runtime = createStandaloneProfiles({ platform: f.platform, embeddedProfile: async () => embedded, historicalProfiles: [legacy] });
+  assert.equal((await runtime.recommended()).manifest.version, "1.1.0");
+  assert.equal((await runtime.resolve(old)).manifest.bundleHash, old.bundleHash);
+  await assert.rejects(runtime.select(old));
+  await assert.rejects(runtime.assign(source, legacy));
+  const earlier = await createMstructProfile({ profileId: "org.mstruct.official/rulesets/1.0.0", files: {
+    ...legacy.files, "roman-special.csv": legacy.files["roman-special.csv"].replace(/^(?:Fro3|Ito3),[^\n]+\n/gm, ""),
   } });
-  const oldSource = "\uFEFF" + (await assignDocumentProfile(source, previous)).source
-    .replace("[C:C]", "Bb7b5/G#|Fro3").replace("{D:1}", "{D:1}{TC:D}").replaceAll("\n", "\r\n");
-  for (const installed of [false, true]) {
-    const f = platformFixture();
-    if (installed) f.bundles.set(f.k(previous.manifest), previous);
-    const runtime = service(f.platform);
-    const offer = await runtime.offerOpenMigration(oldSource);
-    assert.equal(offer.fromVersion, "1.0.0");
-    assert.equal(offer.toVersion, "1.0.1");
-    assert.equal(offer.hasOriginal, installed);
-    assert.equal(offer.openOriginal().source, oldSource);
-    assert.equal(offer.openOriginal().error?.code, installed ? undefined : "profile-missing");
+  for (const original of [legacy, earlier]) {
+    const input = "\uFEFF" + (await assignDocumentProfile(source, original)).source
+      .replace("[C:C]", "Gaug7|V+7").replace("{D:1}", "{D:1}{TC:C}").replaceAll("\n", "\r\n");
+    const offer = await runtime.offerOpenMigration(input);
+    assert.equal(offer.fromVersion, original.manifest.version);
+    assert.equal(offer.toVersion, "1.1.0");
+    assert.ok(offer.openOriginal().readOnly);
+    assert.ok(offer.openOriginal().source.includes(old.bundleHash));
+    assert.equal(offer.openOriginal().changed, false);
     assert.deepEqual(await offer.migrate(), {
-      source: oldSource.replace(previous.manifest.profileId, embedded.manifest.profileId)
-        .replace(previous.manifest.bundleHash, embedded.manifest.bundleHash),
-      changed: true,
+      source: input.replace(original.manifest.profileId, embedded.manifest.profileId)
+        .replace(original.manifest.bundleHash, embedded.manifest.bundleHash), changed: true,
     });
-    const invalid = await runtime.offerOpenMigration(oldSource.replace("Fro3", "FrInvalid"));
+    const invalid = await runtime.offerOpenMigration(input.replace("Gaug7", "Invalid"));
     assert.ok((await invalid.migrate()).errors.length);
-    assert.equal(await runtime.offerOpenMigration(oldSource.replace(previous.manifest.bundleHash, `sha256:${"0".repeat(64)}`)), null);
-    assert.equal(await runtime.offerOpenMigration(oldSource.replace(previous.manifest.profileId, "org.mstruct.custom/rulesets/1.0.0")), null);
-    assert.equal(f.calls.length, 0);
+    assert.equal(await runtime.offerOpenMigration(input.replace(original.manifest.profileId, "org.mstruct.custom/rulesets/1.0.0")), null);
   }
+  await runtime.install(earlier);
+  const choices = runtime.choices((await runtime.state()).installed);
+  assert.deepEqual(choices.map(c => [c.version,c.readOnly]), [["1.1.0",false],["1.0.1",true]]);
+  assert.equal(f.calls.length, 0);
+});
+
+test("official patch updates stay in their own series without a disk write", async () => {
+  const runtime = service(platformFixture().platform);
+  const patch = await createMstructProfile({ profileId: "org.mstruct.official/rulesets/1.1.10", files: embedded.files });
+  const file = (await assignDocumentProfile(source, embedded)).source;
+  await runtime.install(patch);
+  const open = await runtime.prepareOpen(file);
+  assert.ok(open.rulesUpdated && !open.readOnly && !open.changed);
+  assert.ok(open.source.includes(patch.manifest.profileId));
+  assert.equal(await runtime.offerOpenMigration(file), null);
+  assert.equal((await runtime.recommended()).manifest.version, "1.1.10");
 });
 
 test("cancelling an open migration leaves the existing document session alone", async () => {

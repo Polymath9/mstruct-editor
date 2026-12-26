@@ -12,7 +12,7 @@ function fixture() {
   const controller = applicationMenuModule.createApplicationMenu({
     Menu: { buildFromTemplate(template) { builds++; return template; }, setApplicationMenu() { installed++; } },
     ipcMain: { handle: (channel, action) => handlers.set(channel, action) }, assertTrustedSender: event => { if (!event?.trusted) throw Error("Untrusted sender"); },
-    getWindow: () => window, quit: () => quit++, createTemplate: () => applicationUi.applicationMenuTemplate({ tr: locale.tr, locale: locale.get(), hasDocument: active, hasDocumentPath: hasPath, openCurrentDirectory: () => commands.push("folder"), sendDocumentCommand: command => commands.push(command), showAbout: () => commands.push("about"), openTechnicalDocumentation: () => commands.push(applicationUi.TECHNICAL_DOCUMENTATION_URL) }),
+    getWindow: () => window, quit: () => quit++, createTemplate: () => applicationUi.applicationMenuTemplate({ tr: locale.tr, locale: locale.get(), hasDocument: active, hasDocumentPath: hasPath, openCurrentDirectory: () => commands.push("folder"), sendDocumentCommand: command => commands.push(command), showAbout: () => commands.push("about"), openRulesetReference: () => commands.push(applicationUi.RULESET_REFERENCE_URL), openTechnicalDocumentation: () => commands.push(applicationUi.TECHNICAL_DOCUMENTATION_URL) }),
   });
   return { controller, commands, roles, changes, handlers, locale, active(value, saved = false) { active = value; hasPath = saved; controller.refresh(); }, counts: () => ({ builds, installed, quit }) };
 }
@@ -106,11 +106,15 @@ test("Return to Local Library appears only in an editor; documentation is availa
     assert.equal(file().find(item => item.id === "return-library").label, locale === "zh" ? "返回本地曲库" : "Back to Local Library");
     assert.equal(f.controller.invoke("return-library"), true);
     const help = f.controller.snapshot().menus.find(menu => menu.id === "help").submenu;
+    assert.equal(help[1].label, locale === "zh" ? "规则参考手册" : "Official Ruleset Reference");
+    assert.equal(f.controller.invoke("help:ruleset"), true);
     assert.equal(help[0].label, locale === "zh" ? "技术文档" : "Technical Documentation");
     assert.equal(f.controller.invoke("help:documentation"), true);
     f.active(false); assert.equal(f.controller.invoke("help:documentation"), true);
   }
-  assert.equal(applicationUi.TECHNICAL_DOCUMENTATION_URL, "https://zenodo.org/records/23637499");
+  assert.equal(applicationUi.TECHNICAL_DOCUMENTATION_URL, "https://doi.org/10.5281/zenodo.23637499");
+  assert.equal(applicationUi.RULESET_REFERENCE_URL, "https://doi.org/10.5281/zenodo.25658629");
+  assert.equal(f.commands.filter(command => command === applicationUi.RULESET_REFERENCE_URL).length, 2);
   assert.equal(f.commands.filter(command => command === "return-library").length, 2);
   assert.equal(f.commands.filter(command => command === applicationUi.TECHNICAL_DOCUMENTATION_URL).length, 4);
 });

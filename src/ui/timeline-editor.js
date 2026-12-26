@@ -1075,8 +1075,8 @@ export function setupTimelineEditor({
     get mode() { return mode; },
     save: saveCurrent,
     refreshLocale,
-    updateDocument({ isStableTempo } = {}) {
-      stableTempo = Boolean(isStableTempo);
+    updateDocument({ isStableTempo, readOnly } = {}) {
+      stableTempo = Boolean(isStableTempo || readOnly);
       refreshSwitcherAvailability();
       if (stableTempo && mode === "timeline") setMode("analysis");
       else refreshLocale();

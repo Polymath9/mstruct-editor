@@ -42,6 +42,14 @@ export class MstructProfileError extends Error {
   }
 }
 
+/** Only official builds promise forward compatibility within one x.y series. */
+export function isOfficialPatchUpgrade(from, to) {
+  const left = parseProfileId(from), right = parseProfileId(to);
+  const [a, b, c] = left.version.split("."), [x, y, z] = right.version.split(".");
+  return left.namespace === OFFICIAL_PROFILE_NAMESPACE && right.namespace === OFFICIAL_PROFILE_NAMESPACE
+    && a === x && b === y && Number(z) > Number(c);
+}
+
 export function parseProfileId(profileId) {
   const match = typeof profileId === "string"
     ? profileId.match(/^([a-z][a-z0-9]*(?:[.-][a-z0-9]+)+)\/rulesets\/((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/) : null;

@@ -26,8 +26,16 @@ test("source numbering shares measure labels, continuation blanks and cumulative
   ] };
   assert.deepEqual(editor.updateLineGutter(source.split("\n"), result), ["1", " ", "", "17", ""]);
   assert.equal(lineGutter.scrollTop, 17);
+  const properties = new Map();
+  lineGutter.style = { setProperty: (key, value) => properties.set(key, value) };
+  Object.assign(sourceInput, { offsetHeight: 400, clientHeight: 385, scrollTop: 230 });
+  editor.updateLineGutter(source.split("\n"), result);
+  assert.equal(properties.get("--source-scrollbar"), "15px");
+  assert.equal(lineGutter.scrollTop, 230);
+  sourceInput.clientHeight = 400;
   settings.lineNumberMode = "line";
   assert.deepEqual(editor.updateLineGutter(source.split("\n"), result), ["1", "2", "3", "4", "5"]);
+  assert.equal(properties.get("--source-scrollbar"), "0px");
 });
 
 test("editor numbering defaults to measures, persists the choice and follows other same-origin pages", () => {

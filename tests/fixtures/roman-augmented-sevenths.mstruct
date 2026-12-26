@@ -1,0 +1,12 @@
+METADATA:
+{MSTRUCT_FORMAT_VERSION}1
+{MSTRUCT_PROFILE_ID}org.mstruct.official/rulesets/1.1.0
+{MSTRUCT_PROFILE_HASH}sha256:0ea7e4d522c2587b1bc8dfbf56831df7168204f58c02aefd72c514155d8bc88a
+{SONG_NAME}增和弦七音 / Augmented Chord Sevenths
+{VERSION_NAME}Renderer Test
+{IS_STABLE_TEMPO}False
+END_METADATA
+
+MAIN:
+{BN:1}{TS:4/4}{D:1/4}{TC:C}Gaug7|V+7,GaugM7|V+M7,CaugM7|I+7,Daug7|V+7/V;
+END_MAIN

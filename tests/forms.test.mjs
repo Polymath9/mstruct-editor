@@ -48,10 +48,12 @@ test("global eligibility is configured per form and legacy CSVs retain their his
   assert.equal((await verifyMstructProfile(official)).manifest.bundleHash, official.manifest.bundleHash);
   const legacyCsv = sourceCsv.trimEnd().split("\n").map(row => row.slice(0, row.lastIndexOf(","))).join("\n") + "\n";
   const historical = await createMstructProfile({ profileId: official.manifest.profileId, files: { ...official.files, "form-tags.csv": legacyCsv } });
-  const candidate = await createMstructProfile({ profileId: official.manifest.profileId.replace(/1\.0\.0$/, "2.0.0"), files: { ...official.files, "form-tags.csv": sourceCsv } });
+  const [major, minor] = official.manifest.version.split(".").map(Number);
+  const nextSeries = `${major}.${minor + 1}.0`;
+  const candidate = await createMstructProfile({ profileId: official.manifest.profileId.replace(/[^/]+$/, nextSeries), files: { ...official.files, "form-tags.csv": sourceCsv } });
   const diff = await compareMstructProfiles(historical, candidate);
   assert.equal(diff.semanticCompatible, false);
-  assert.equal(diff.suggestedVersion, "2.0.0");
+  assert.equal(diff.suggestedVersion, nextSeries);
 });
 
 test("descriptive forms coexist with their sections through source order and actual repeats", () => {
