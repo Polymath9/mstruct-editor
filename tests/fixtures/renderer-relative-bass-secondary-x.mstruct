@@ -1,0 +1,21 @@
+METADATA:
+{MSTRUCT_FORMAT_VERSION}1
+{MSTRUCT_PROFILE_ID}org.mstruct.official/rulesets/1.1.0
+{MSTRUCT_PROFILE_HASH}sha256:0ea7e4d522c2587b1bc8dfbf56831df7168204f58c02aefd72c514155d8bc88a
+{SONG_NAME}相对低音与次要占位符 / Relative Bass and Secondary Placeholder
+{VERSION_NAME}Renderer Test
+{IS_STABLE_TEMPO}False
+END_METADATA
+
+MAIN:
+{BN:1}{TS:4/4}{D:1/4}{TC:C}C|,G7/C|,C|,C/E|;
+C|,G7/D|,D|,A/D|;
+C|,'X',G|,X;
+'0','N.C.','Clus','ClusWK';
+'ClusBK','X|V','C|X','[C:X|R:X]';
+|VSBlk,|VS7,|VS65,|V7;
+|Ger+6,|Fr+6,|It+6,|Tr+6;
+|Blk+6,|ct+6,|I+6,|I+64;
+|Gero3,|Fro3,|Ito3,|viio6;
+|Ger+6/V,|Fro3/V,|I6,|I;
+END_MAIN

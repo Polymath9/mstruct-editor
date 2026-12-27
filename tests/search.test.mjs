@@ -38,6 +38,52 @@ const tagConfig = parseTagConfigCsv([
 const semanticTagConfig = parseSemanticTagConfigCsv({ cadenceCsv, tonalCsv, sequenceCsv }, { romanConfig });
 const options = { specialChords, romanConfig, tagConfig, semanticTagConfig };
 
+test("VS* includes the complete VSBlk token without making Roman matching prefix-based", () => {
+  const projected = compile("{BN:1}{D:1}{TS:adlib}{TC:C}|VSBlk,|VS7,|VS65,|VS7b5,|V7,|I;");
+  for (const [query, count] of [
+    ["*|VS*", 4], ["*|VSBlk", 1], ["*|VS7", 1], ["*|V*", 1],
+    ["*|(VS*||I)", 5], ["*|*!(VS*)", 2], ["*|VS*!(VSBlk)", 3],
+  ]) assert.equal(search(projected, query).length, count, query);
+  const extended = compile("{BN:1}{D:1}{TS:adlib}{TC:C}|VS43,|VS42,|VSBlk/V,|VS7/V/V,|VS[6,4-],|[5,3-x];");
+  assert.equal(search(extended, "*|VS*").length, 6);
+});
+
+test("Roman *+6 and *o3 include whole special atoms and preserve ordinary atom boundaries", () => {
+  const projected = compile("{BN:1}{D:1}{TS:adlib}{TC:C}|Ger+6,|Fr+6,|It+6,|Tr+6,|Blk+6,|ct+6,|Gero3,|Fro3,|Ito3,|I+6,|Ger+6/V,|Fro3/V,|I6,|viio6,|I+64;");
+  const hits = query => search(projected, query).map(window => window.startPosition);
+  assert.deepEqual(hits("*|*+6"), [0, 1, 2, 3, 4, 5, 9]);
+  assert.deepEqual(hits("*|*o3"), [6, 7, 8]);
+  assert.deepEqual(hits("*|*+6/V"), [10]);
+  assert.deepEqual(hits("*|*o3/V"), [11]);
+  assert.deepEqual(hits("*|*o3*"), [6, 7, 8, 11]);
+  assert.deepEqual(hits("*|*+6!(ct+6||I+6)"), [0, 1, 2, 3, 4]);
+  assert.deepEqual(hits("*|*!(*+6||*o3)"), [10, 11, 12, 13, 14]);
+  assert.deepEqual(hits("*|*+6*"), [0, 1, 2, 3, 4, 5, 9, 10]);
+  for (const query of ["*|(*+6||*o3)", "*|*(+6||o3)"]) {
+    assert.deepEqual(hits(query), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], query);
+  }
+  assert.deepEqual(hits("*|Ger+6"), [0]);
+  assert.deepEqual(hits("*|*6"), [9, 12]);
+  for (const source of ["*+6|*", "*o3|*", "*|*o3/invalid"]) {
+    assert.equal(parseMstructSearchQuery(source, options).ok, false, source);
+  }
+});
+
+test("Roman suffixes use configured identities rather than arbitrary text endings", () => {
+  const specials = new Map(romanConfig.specials);
+  specials.set("Extra+6", { ...specials.get("Ger+6"), token: "Extra+6" });
+  specials.set("Extrao3", { ...specials.get("Gero3"), token: "Extrao3", noteNameSpecial: "" });
+  const config = { ...options, romanConfig: { ...romanConfig, specials } };
+  const parsed = parseMstruct("{BN:1}{D:1}{TS:adlib}{TC:C}|Extra+6,|Extrao3,|Ito3;", config);
+  assert.ok(parsed.ok);
+  const projection = projectMstructSearchEvents(parsed);
+  for (const [source, position] of [["*|*+6", 0], ["*|*o3", 2]]) {
+    const query = parseMstructSearchQuery(source, config);
+    assert.ok(query.ok);
+    assert.deepEqual(matchMstructSearchQuery(query, projection).windows.map(w => w.startPosition), [position]);
+  }
+});
+
 test("Roman figure wildcards match unordered whole figures with multiplicity", () => {
   const projection = compile("{BN:1}{D:1}{TS:adlib}{TC:C}|V[5,4,3-],|[5,4,3-x];|V[5,4,3,2-x];|V[5,4-x];|V[5,5,4-x];|V[5,b4,3-x];");
   for (const [query, count] of [
@@ -402,6 +448,19 @@ test("Roman sequences stay on one continuous tonal layer through modulation", ()
   assert.equal(search(projection, "*|IV,*|I6").length, 1, "the lower C layer remains searchable without an explicit TC");
   assert.equal(search(projection, "{TC:F}*|IV").length, 0, "TC and Roman must bind to the same layer");
   assert.equal(search(projection, "{TC:C}*|IV").length, 1);
+});
+
+test("secondary standalone events and placeholder fields are opt-in for search", () => {
+  for (const [source, query] of [
+    ["X", "X"], ["0", "0"], ["N.C.", "N.C."], ["Clus", "Clus"], ["ClusWK", "ClusWK"], ["ClusBK", "ClusBK"],
+    ["X|V", "X|V"], ["[C:C|R:X]", "C|X"], ["X|X", "X|X"],
+  ]) {
+    const projection = compile(`{BN:1}{D:1}{TS:adlib}{TC:C}C|I,'${source}',E|iii;`);
+    assert.equal(search(projection, "C|I,E|iii").length, 1, source);
+    assert.equal(search(projection, query).length, 0, source);
+    assert.equal(search(projection, `C|I,${query},E|iii --notignore2nd`).length, 1, source);
+    assert.equal(search(projection, "C|I,E|iii --notignore2nd").length, source === "0" ? 1 : 0, source);
+  }
 });
 
 test("secondary, rest, continuation, barriers, and ellipsis control sequence adjacency", () => {

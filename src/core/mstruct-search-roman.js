@@ -1,3 +1,44 @@
+// These special symbols are stored as single atoms, including in older projections.
+// Use the active vocabulary so custom names and historical subsets stay distinct.
+export function romanSuffixPrefixes(source, config) {
+  const suffix = /^(\+6|o3)(?=$|[/?*])/.exec(source)?.[1];
+  if (!suffix || !config?.specials) return [];
+  const prefixes = [];
+  for (const { token, noteNameSpecial } of config.specials.values()) {
+    if (!token.endsWith(suffix)) continue;
+    if (suffix === "o3" && noteNameSpecial !== "aug6dim3") continue;
+    prefixes.push(token.slice(0, -suffix.length));
+  }
+  return prefixes;
+}
+
+/** Add exact literal alternatives only next to a Roman star. The ordinary
+ * atom path remains available, e.g. I + 6, as do explicit applied targets. */
+export function expandRomanWildcardFamilies(pattern, config) {
+  function expand(parts, before, after) {
+    return parts.map((part, index) => {
+      const left = parts[index - 1] ?? before;
+      const right = parts[index + 1] ?? after;
+      if (part.kind === "choice") {
+        return { ...part, branches: part.branches.map(branch => expand(branch, left, right)) };
+      }
+      if (part.kind !== "literal") return part;
+      const alternatives = left?.kind === "many"
+        ? romanSuffixPrefixes(part.value, config).map(prefix => prefix + part.value)
+        : [];
+      if (part.value === "VS" && right?.kind === "many") alternatives.push("VSBlk");
+      if (!alternatives.length) return part;
+      return { kind: "choice", branches: [part.value, ...alternatives].map(value => [{ kind: "literal", value }]) };
+    });
+  }
+  if (pattern?.kind === "exclude") return {
+    ...pattern,
+    include: expandRomanWildcardFamilies(pattern.include, config),
+    exclude: pattern.exclude.map(branch => expandRomanWildcardFamilies(branch, config)),
+  };
+  return pattern?.parts ? { ...pattern, parts: expand(pattern.parts) } : pattern;
+}
+
 /** Search validates each figure list independently of the authored chain boundary. */
 export function romanFigureValidationSource(source) {
   return source.replace(/\[([^\[\]]*)\]/g, (list, body) => /(?:-x|-)$/.test(body) ? list : `[${body}-x]`);

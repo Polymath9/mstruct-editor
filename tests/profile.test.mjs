@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { createMstructProfile, sha256, verifyMstructProfile } from "../src/core/profile.js";
-import { compareMstructProfiles } from "../src/core/profile-diff.js";
+import { compareMstructProfiles, nextProfileVersion } from "../src/core/profile-diff.js";
 import { assignDocumentProfile, compileProfileDocument, resolveMstructDocument } from "../src/core/profile-document.js";
 import { INITIAL_PROFILE_ID, PROFILE_FILES, readProfileIdentity } from "../src/core/profile-schema.js";
 import { createEmptyMetadata, normalizeMetadata, parseMstructDocument, serializeMstructDocument } from "../src/core/mstruct-document.js";
@@ -19,6 +19,13 @@ const files = Object.fromEntries(await Promise.all(PROFILE_FILES.map(async ({ na
   await readFile(new URL(`../src/config/${name}`, import.meta.url), "utf8")])));
 const create = (changes = {}, profileId = INITIAL_PROFILE_ID) => createMstructProfile({ profileId, files: { ...files, ...changes } });
 const builtin = await create();
+test("compatible updates increment the patch and breaking changes start the next minor series", () => {
+  assert.equal(nextProfileVersion("1.1.4", "none"), "1.1.4");
+  assert.equal(nextProfileVersion("1.1.4", "patch"), "1.1.5");
+  assert.equal(nextProfileVersion("1.1.4", "minor"), "1.1.5");
+  assert.equal(nextProfileVersion("1.1.4", "major"), "1.2.0");
+});
+
 test("global settings are hashed, validated and applied to exact profile compilation", async () => {
   const limited = await create({ "global_settings.csv": "key,value\npolychord_lower_max_notes,3\n" });
   const source = serializeMstructDocument({ metadata: createEmptyMetadata(), main: "{BN:1}{TS:adlib}{D:1}CM7onDm7|;" });
@@ -92,7 +99,7 @@ test("hosted imports silently adopt a compatible same-version build before exact
 
 test("hosted imports retain their current document on breaking, foreign, missing or damaged builds", async () => {
   const target = await create({ "tags.csv": `${files["tags.csv"]}<ImportAdded>,新增,Added,1\n` });
-  const foreign = await create({}, "org.mstruct.official/rulesets/2.0.0");
+  const foreign = await create({}, "org.mstruct.official/rulesets/1.1.0");
   const breaking = await create({ "toolbox-events.csv": files["toolbox-events.csv"].replace("[NR:],-2", "[NR:PL],-2") });
   const sources = new Map([builtin, foreign, breaking].map(profile => [profile.manifest.bundleHash + profile.manifest.profileId, profile]));
   let unavailable = false;
@@ -391,7 +398,7 @@ test("compatible editing upgrades retain visible identity and reject redefinitio
   }
   const semanticBreak = await create({ "roman-basic.csv": files["roman-basic.csv"].replace('I,1,M,,"+,DM"', 'I,1,M,,+') });
   const authoringBreak = await create({ "toolbox-events.csv": files["toolbox-events.csv"].replace("[NR:],-2", "[NR:PL],-2") });
-  const otherSeries = await create({ "tags.csv": minor.files["tags.csv"] }, "org.mstruct.official/rulesets/2.0.0");
+  const otherSeries = await create({ "tags.csv": minor.files["tags.csv"] }, "org.mstruct.official/rulesets/1.1.0");
   for (const target of [builtin, semanticBreak, authoringBreak, otherSeries]) {
     assert.deepEqual(await prepareCompatibleProfileUpgrade(assigned.source, target, resolve), { upgraded: false, source: assigned.source });
   }

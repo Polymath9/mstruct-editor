@@ -152,7 +152,7 @@ test("DTC remains reserved against ordinary and form configuration", () => {
 
 test("Renderer Test enforces metadata DTC across exact-profile and score-embedding compilation", async () => {
   const source = await readFile(new URL("./fixtures/renderer-global-forms-dtc.mstruct", import.meta.url), "utf8");
-  const profile = await createMstructProfile({ profileId: "org.mstruct.official/rulesets/2.0.0", files });
+  const profile = await createMstructProfile({ profileId: "org.mstruct.official/rulesets/1.1.0", files });
   const assigned = await assignDocumentProfile(source, profile);
   assert.equal(assigned.ok, true, JSON.stringify(assigned.errors));
   const result = compileProfileDocument(assigned.document, profile);

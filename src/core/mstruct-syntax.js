@@ -394,9 +394,9 @@ export function parseSecondaryEvent(token, source, errors) {
       end: contentStart + content.length,
     }, source, errors);
   }
-  const hasFieldMarker = event && (FIELD_EVENT_TYPES.has(event.chord) || FIELD_EVENT_TYPES.has(event.roman));
-  if (!event || event.symbol || hasFieldMarker || (!event.chord && !event.roman)) {
-    if (event?.symbol || hasFieldMarker) makeError(errors, source, "invalid-secondary-event", token.start, token.end);
+  if (!event) return null;
+  if ([event.symbolType, event.chordSymbolType, event.romanSymbolType].includes("continuation")) {
+    makeError(errors, source, "invalid-secondary-event", token.start, token.end);
     return null;
   }
   event.secondary = true;

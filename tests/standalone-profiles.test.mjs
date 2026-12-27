@@ -143,7 +143,7 @@ test("another installed build in the same custom version line works offline but 
   const runtime = service(f.platform);
   assert.equal((await runtime.prepareOpen(missing)).source, original);
   assert.equal(f.calls.length, 0);
-  for (const id of ["org.mstruct.custom/rulesets/2.0.0", "org.mstruct.other/rulesets/1.0.0"]) {
+  for (const id of ["org.mstruct.custom/rulesets/1.1.0", "org.mstruct.other/rulesets/1.0.0"]) {
     const unavailable = await runtime.prepareOpen(missing.replace(installed.manifest.profileId, id));
     assert.equal(unavailable.error.code, "profile-missing");
   }

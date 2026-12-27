@@ -25,7 +25,8 @@ export function relativeChordSource(source, offset = 0) {
     noteIndex += 1;
     return note[0].length;
   }
-  const firstLength = readNoteAt(0);
+  // A wildcard can consume the root while a later slash bass names a relative pitch.
+  const firstLength = readNoteAt(0) || (/^[*?]/.test(source) ? 1 : 0);
   if (!firstLength) return { source, relatives: [], noteCount: 0, invalid: /\(-?\d+\)/.test(source) };
   cursor = firstLength;
   while (cursor < source.length) {

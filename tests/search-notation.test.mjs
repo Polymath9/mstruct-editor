@@ -34,6 +34,19 @@ test("bass identity uses pitch class while explicit notes and strict notation re
   assert.deepEqual(hits(projected, "C#[notes:0,3,7,9]|*"), [0]);
 });
 
+test("relative slash bass after a wildcard shares offsets with root choices in either direction", () => {
+  const projected = compile("C|,G7/C|,C|,C/E|,C|,G7/D|,D|,A/D|,D|;");
+  const either = "((0)*||*/(0))|*";
+  assert.deepEqual(hits(projected, "*/(0)|*"), [1, 3, 5, 7]);
+  assert.deepEqual(hits(projected, "(0)|*,*/(0)|*"), [0, 6]);
+  assert.deepEqual(hits(projected, `(0)|*,${either}`), [0, 2, 6]);
+  assert.deepEqual(hits(projected, `${either},(0)|*`), [1, 3, 5, 7]);
+  assert.deepEqual(hits(projected, "?/(0)|*,(0)|*"), [7]);
+  assert.equal(parseMstructSearchQuery("*/(25)|*").ok, false);
+  const [error] = parseMstructSearchQuery("(0)*||*/(0)|*").errors;
+  assert.deepEqual([error.code, error.start, error.end], ["search-or-invalid", 4, 6]);
+});
+
 test("equivalent relative chords share one offset based on final bass across the progression", () => {
   const projected = compile("Am7b5/C|,Bm7b5/D|,C#m7b5/E|,G/C|,DM9no3|;");
   assert.deepEqual(hits(projected, "(0)m6|*,(2)m6|*,(4)m6|*"), [0]);

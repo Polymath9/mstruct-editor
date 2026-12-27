@@ -6,7 +6,7 @@ import { parseTonalReference } from "./tonal-reference.js";
 import { parseDtcPair } from "./mstruct-dtc.js";
 import { extractFieldExclusion, positiveFieldPattern } from "./mstruct-search-exclusion.js";
 import { compileChordSearchPattern, relativeChordSource } from "./mstruct-search-chord.js";
-import { romanFigureValidationSource, romanFigureWildcard } from "./mstruct-search-roman.js";
+import { expandRomanWildcardFamilies, romanFigureValidationSource, romanFigureWildcard, romanSuffixPrefixes } from "./mstruct-search-roman.js";
 import {
   embeddedOrGroups,
   MSTRUCT_SEARCH_QUERY_LIMITS,
@@ -243,7 +243,10 @@ function hasConcreteInstantiation(source, domain, options) {
     }
     const wildcard = wildcardIndexes[wildcardIndex];
     const prefix = output + source.slice(cursor, wildcard.index);
-    for (const replacement of choices[wildcard.character]) {
+    const replacements = domain === "roman" && wildcard.index === 0 && wildcard.character === "*"
+      ? [...romanSuffixPrefixes(source.slice(1), options.romanConfig), ...choices["*"]]
+      : choices[wildcard.character];
+    for (const replacement of replacements) {
       if (visit(wildcardIndex + 1, wildcard.index + 1, prefix + replacement)) return true;
     }
     return false;
@@ -566,7 +569,13 @@ function parseHarmonyConstraint(source, start, options, errors, context) {
     chordPart = values.get("C");
     romanPart = values.get("R");
   } else {
-    const fields = splitTopLevel(source, "|").map((part) => trimSpan(part, start));
+    const parts = splitTopLevel(source, "|");
+    const ungroupedOr = parts.find((part) => part.start > 0 && part.start === part.end && part.end < source.length);
+    if (ungroupedOr) {
+      errors.push(diagnostic("search-or-invalid", start + ungroupedOr.start - 1, start + ungroupedOr.end + 1));
+      return null;
+    }
+    const fields = parts.map((part) => trimSpan(part, start));
     if (fields.length !== 2 || fields.some((field) => !field.value)) {
       errors.push(diagnostic("search-harmony-form", start, start + source.length));
       return null;
@@ -579,7 +588,7 @@ function parseHarmonyConstraint(source, start, options, errors, context) {
   }
   const chord = parseFieldPattern(chordPart.value, "chord", chordPart.start, options, errors, context);
   const roman = parseFieldPattern(romanPart.value, "roman", romanPart.start, options, errors, context);
-  return chord && roman ? { chord, roman } : null;
+  return chord && roman ? { chord, roman: expandRomanWildcardFamilies(roman, options.romanConfig) } : null;
 }
 
 function validSearchInteger(value) {

@@ -114,6 +114,7 @@ export function createScoreRenderer({ makeElement, appendChordNotation, appendRo
       if (!cluster) {
         valueElement.textContent = event.symbolType === "continuation" ? "—" : event.symbol;
       }
+      if (event.secondary) valueElement.classList.add("secondary-harmony-event");
       valueElement.dataset.eventOrder = String(event.order);
       group.append(valueElement);
       if (index < standaloneEvents.length - 1) group.append(makeElement("span", "event-separator", " / "));

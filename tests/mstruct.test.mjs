@@ -990,7 +990,22 @@ test("次要和弦保留语义标记，并接受简写和完整事件", () => {
   assert.deepEqual(result.measures[0].slots.map((slot) => slot.events[0].secondary), [true, true]);
   assert.deepEqual(result.measures[0].slots.map((slot) => slot.events[0].roman), ["I", "V"]);
 
-  for (const secondary of ["N.C.", "X|V", "C|-"]) {
+  const source = "{BN:1}{TS:adlib}{D:1}X,'X';";
+  const placeholders = parseMstruct(source);
+  assert.equal(placeholders.ok, true);
+  const [plain, secondaryX] = placeholders.measures[0].slots.map((slot) => slot.events[0]);
+  assert.ok(!plain.secondary);
+  assert.equal(secondaryX.secondary, true);
+  assert.equal(secondaryX.symbolType, "placeholder");
+  assert.equal(secondaryX.symbol, "X");
+  assert.equal(source.slice(secondaryX.start, secondaryX.end), "'X'");
+
+  for (const secondary of ["N.C.", "0", "Clus", "ClusWK", "ClusBK", "X|V", "C|X", "X|X", "[C:X|R:V]", "[R:X]", "Clus|X"]) {
+    const parsed = parseMstruct(`{BN:1}{TS:adlib}{D:1}{TC:C}'${secondary}';`, { specialChords, romanConfig });
+    assert.equal(parsed.ok, true, secondary);
+    assert.equal(parsed.measures[0].slots[0].events[0].secondary, true, secondary);
+  }
+  for (const secondary of ["-", "-|V", "C|-", "X|-", "-|X", "-|-", "[C:-]", "[C:X|R:-]"]) {
     const invalid = parseMstruct(`{BN:1}{TS:adlib}{D:1}'${secondary}';`, { specialChords, romanConfig });
     assert.ok(invalid.errors.some((error) => error.code === "invalid-secondary-event"), secondary);
   }

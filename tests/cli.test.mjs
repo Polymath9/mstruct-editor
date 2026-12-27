@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { verifyMstructProfile } from "../src/core/profile.js";
+import { nextProfileVersion } from "../src/core/profile-diff.js";
 import { analyze, createSource } from "../cli/analysis.mjs";
 
 const cwd = fileURLToPath(new URL("../", import.meta.url));
@@ -41,7 +42,8 @@ test("CLI compiles, creates exclusively and reads timed, inherited analysis", ()
   const old = saved.replace(profile.manifest.bundleHash, "sha256:" + "0".repeat(64));
   assert.equal(execute(["check", "-"], old).binding, "compatible");
   assert.equal(execute(["check", "-", "--exact"], old, 2).errors[0].code, "profile-identity-mismatch");
-  assert.equal(execute(["check", "-"], old.replace(/rulesets\/\d+\.\d+\.\d+/, "rulesets/2.0.0"), 2).errors[0].code, "profile-identity-mismatch");
+  const nextSeries = nextProfileVersion(profile.manifest.version, "major");
+  assert.equal(execute(["check", "-"], old.replace(/rulesets\/\d+\.\d+\.\d+/, `rulesets/${nextSeries}`), 2).errors[0].code, "profile-identity-mismatch");
 });
 
 test("rejects incomplete music, keeps bilingual, nonblocking Roman diagnostics", () => {
