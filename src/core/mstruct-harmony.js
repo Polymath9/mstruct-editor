@@ -33,8 +33,8 @@ function reportRomanError(error, value, absoluteStart, source, errors) {
 }
 
 /** Recommendations are separate from errors and never interrupt compilation or playback. */
-export function collectRomanWarnings(measures, source) {
-  const warnings = collectRomanValidationWarnings(measures, source);
+export function collectRomanWarnings(measures, source, globalTags) {
+  const warnings = collectRomanValidationWarnings(measures, source, globalTags);
   for (const measure of measures) for (const slot of measure.slots) for (const event of slot.events) {
     for (const target of event.romanLayers ?? [event]) {
       for (const [resultKey, startKey] of [["romanResult", "romanStart"], ["romanAnnotationResult", "romanAnnotationStart"]]) {

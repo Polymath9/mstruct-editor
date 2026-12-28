@@ -12,6 +12,7 @@ import {
 } from "../src/core/mstruct-playback.js";
 import { playbackEntryInformation } from "../src/core/mstruct-playback-info.js";
 import { createRendererPlayback } from "../src/ui/renderer-playback.js";
+import { decodedMp3Preview } from "../src/ui/renderer-mp3-preview.js";
 import { ChordPianoPlayer } from "../src/core/chord-audio.js";
 
 test("cluster fields stop piano sustain and polychord preview uses the same octave placement as information", () => {
@@ -62,7 +63,7 @@ test("manual piano voices coexist with preview voices and pending notes respect 
   assert.equal(started.length, 2);
 });
 
-test("injected desktop video follows the existing playback clock, volume and source lifecycle", async t => {
+function mediaPreview(t) {
   class Media extends EventTarget {
     duration = 4; currentTime = 0; paused = true; ended = false;
     pause() { this.paused = true; }
@@ -73,12 +74,127 @@ test("injected desktop video follows the existing playback clock, volume and sou
   const globals = ["CSS", "requestAnimationFrame", "cancelAnimationFrame"];
   const previous = Object.fromEntries(globals.map(key => [key, globalThis[key]]));
   globalThis.CSS = { escape: String };
-  globalThis.requestAnimationFrame = () => 1; globalThis.cancelAnimationFrame = () => {};
+  let tick, click, entry;
+  globalThis.requestAnimationFrame = fn => { tick = fn; return 1; }; globalThis.cancelAnimationFrame = () => { tick = null; };
   t.after(() => { for (const key of globals) { if (previous[key] === undefined) delete globalThis[key]; else globalThis[key] = previous[key]; } });
-  const canvas = { classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, removeEventListener() {}, querySelector: () => null };
+  const canvas = { classList: { add() {}, remove() {}, toggle() {} }, addEventListener(type, fn) { if (type === "click") click = fn; }, removeEventListener() {}, querySelector: () => null };
   const media = new Media();
-  const player = createRendererPlayback({ canvas, mediaElement: media, onStateChange() {}, requestScroll() {}, closePopovers() {} });
+  const player = createRendererPlayback({ canvas, mediaElement: media, onStateChange(_, active) { entry = active; }, requestScroll() {}, closePopovers() {} });
   t.after(() => player.destroy());
+  return { player, media, frame: ms => tick(performance.now() + ms), active: () => entry,
+    jump(slotId) {
+      const target = { dataset: { playbackSlot: slotId }, closest() { return this; } };
+      click({ target, ctrlKey: true, altKey: true, preventDefault() {}, stopPropagation() {} });
+    } };
+}
+
+test("timeline follows audio through delayed start, repeated Ctrl+Alt seeks, stalls and pause", async t => {
+  const { player, media, frame, active, jump } = mediaPreview(t);
+  player.setDocument({ result: parseMstruct("{BN:1}{TS:4/4}{D:1/4}C|,D|,E|,F|;"), stableTempo: false, userOffset: 0 });
+  const timeline = { metadata: { musicLength: "0:04" }, loop: "", main: "{BN:1}{TS:4/4}{D:1/4}[0,1],[1000,1],[1500,1],[3000,1];" };
+  player.setTimelineDocument(timeline);
+  await player.loadBgmFile(new File(["fixture"], "recording.mp3", { type: "audio/mpeg" }));
+  const target = player.getPlaybackEntries()[1];
+  for (let n = 0; n < 2; ++n) {
+    jump(target.slotId);
+    media.seeking = true;
+    frame(650);
+    assert.equal(media.currentTime, 1);
+    assert.equal(player.getState().elapsedMs, 1000);
+    media.seeking = false;
+    media.currentTime = 1.1;
+    frame(1300);
+    assert.equal(active().slotId, target.slotId);
+    assert.equal(media.currentTime, 1.1);
+    player.refreshTimelineDocument(timeline);
+    assert.equal(player.getState().elapsedMs, 1100);
+    media.currentTime = 1.75;
+    frame(1400);
+    assert.equal(active().startMs, 1500);
+    player.run("pause");
+    assert.equal(player.getState().elapsedMs, 1750);
+  }
+});
+
+test("MP3 preview interleaves PCM, keeps the original for export and discards superseded decodes", async t => {
+  const previous = globalThis.OfflineAudioContext;
+  t.after(() => { if (previous) globalThis.OfflineAudioContext = previous; else delete globalThis.OfflineAudioContext; });
+  const decoded = { length: 2, duration: 2 / 44100, sampleRate: 44100, numberOfChannels: 2,
+    getChannelData: channel => channel ? [0.25, 1] : [-1, 0.5] };
+  let decode = async () => decoded;
+  globalThis.OfflineAudioContext = class { decodeAudioData(bytes) { return decode(bytes); } };
+  const file = new File(["fixture"], "sample.MP3", { type: "audio/mpeg" });
+  const blob = await decodedMp3Preview(file, 4, () => true);
+  const view = new DataView(await blob.arrayBuffer());
+  assert.equal(blob.type, "audio/wav");
+  assert.equal(view.getUint32(4, true), blob.size - 8);
+  assert.equal(view.getUint16(22, true), 2);
+  assert.equal(view.getUint32(24, true), 44100);
+  assert.equal(view.getUint32(40, true), 8);
+  assert.deepEqual([44, 46, 48, 50].map(i => view.getInt16(i, true)), [-32768, 8192, 16384, 32767]);
+  assert.equal(await decodedMp3Preview(file, 2000, () => true), null);
+  const { player } = mediaPreview(t);
+  await player.loadBgmFile(file);
+  assert.equal((await player.getExportSnapshot()).bgmFile, file);
+  let finish;
+  const started = new Promise(resolve => { decode = () => new Promise(done => { finish = done; resolve(); }); });
+  const stale = player.loadBgmFile(file);
+  await started;
+  const next = new File(["other"], "other.wav");
+  await player.loadBgmFile(next);
+  finish(decoded);
+  await stale;
+  assert.equal((await player.getExportSnapshot()).bgmFile, next);
+  decode = async () => { throw new Error("unsupported"); };
+  await player.loadBgmFile(file);
+  assert.equal(player.getState().bgmReady, true);
+  assert.equal((await player.getExportSnapshot()).bgmFile, file);
+});
+
+test("opening playback waits for recording discovery, respects stop and switches clocks at the audio end", async t => {
+  const { player, media, frame } = mediaPreview(t);
+  player.setDocument({ result: parseMstruct("{BN:1}{TS:4/4}{D:1}{BPM:1/4=60}{TC:C}C|I;", { isStableTempo: true }), stableTempo: true, userOffset: 0 });
+  let finish;
+  const pending = new Promise(resolve => { finish = resolve; });
+  player.waitForRecording(pending);
+  player.run("play");
+  assert.equal(player.getState().playing, false);
+  player.run("stop");
+  finish();
+  await pending;
+  assert.equal(player.getState().playing, false);
+  const loaded = player.loadBgmFile(new File(["sample"], "audio.wav"));
+  player.waitForRecording(loaded);
+  player.run("play");
+  assert.equal(media.paused, true);
+  await loaded;
+  assert.equal(media.paused, false);
+  media.duration = media.currentTime = 1;
+  media.ended = media.paused = true;
+  media.dispatchEvent(new Event("ended"));
+  frame(500);
+  assert.ok(player.getState().elapsedMs >= 1000);
+  player.run("stop");
+  media.ended = false;
+  media.duration = 9;
+  player.run("play");
+  media.currentTime = 4.25;
+  frame(100);
+  assert.equal(player.getState().mode, "bgm-tail");
+  media.currentTime = 5;
+  frame(200);
+  player.run("pause");
+  assert.equal(player.getState().elapsedMs, 5000);
+  player.run("play");
+  media.currentTime = 9;
+  media.ended = media.paused = true;
+  media.dispatchEvent(new Event("ended"));
+  assert.equal(player.getState().elapsedMs, 9000);
+  assert.equal(player.getState().mode, "paused");
+});
+
+test("injected desktop video follows the existing playback clock, volume and source lifecycle", async t => {
+  const { player, media } = mediaPreview(t);
   player.setDocument({ result: parseMstruct("{BN:1}{TS:4/4}{D:1}{BPM:1/4=120}{TC:C}C|I;", { isStableTempo: true }), stableTempo: true, userOffset: 0 });
   assert.equal(player.getState().enabled, true);
   const file = new File(["fixture"], "clip.mp4", { type: "video/mp4" });
@@ -324,9 +440,11 @@ test("selecting a timeline row without a timestamp displays its inherited form",
   assert.equal(plan.ready, true);
   const rows = plan.rows.filter(row => row.kind === "event" && row.milliseconds === null);
   assert.deepEqual(rows.map(row => row.formSymbol?.body), ["A", "B"]);
-  const canvas = { classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, removeEventListener() {}, querySelector: () => null };
-  let currentEntry;
-  const player = createRendererPlayback({ canvas, mediaElement: new Media(), onStateChange(state, entry) { currentEntry = entry; }, requestScroll() {}, closePopovers() {} });
+  let click, currentEntry;
+  const preferences = {};
+  const canvas = { classList: { add() {}, remove() {}, toggle() {} },
+    addEventListener(type, handler) { if (type === "click") click = handler; }, removeEventListener() {}, querySelector: () => null };
+  const player = createRendererPlayback({ canvas, getPreferences: () => preferences, mediaElement: new Media(), onStateChange(state, entry) { currentEntry = entry; }, requestScroll() {}, closePopovers() {} });
   t.after(() => player.destroy());
   player.setDocument({ result, stableTempo: false, userOffset: 0 });
   player.setTimelineDocument(timeline);
@@ -334,6 +452,19 @@ test("selecting a timeline row without a timestamp displays its inherited form",
     player.selectTimelineRow(row.number);
     assert.equal(playbackEntryInformation(currentEntry).formSymbol.body, row.formSymbol.body);
   }
+  preferences.interpolateTimestamps = true;
+  player.setDocument({ result, stableTempo: false, userOffset: -30 });
+  player.setTemporaryOffset(10);
+  const target = { dataset: { playbackSlot: rows[0].slotId }, closest() { return this; } };
+  click({ ctrlKey: true, target, preventDefault() {}, stopPropagation() {} });
+  assert.equal(currentEntry.interpolated, true);
+  assert.equal(player.getState().elapsedMs, 1480);
+  player.selectTimelineRow(rows[1].number);
+  assert.equal(player.getState().elapsedMs, 3480);
+  player.refreshTimelineDocument({ ...timeline, main: timeline.main.replace("[,1]", "[1800,1]") });
+  click({ ctrlKey: true, target, preventDefault() {}, stopPropagation() {} });
+  assert.equal(player.getState().elapsedMs, 1780);
+  assert.equal(currentEntry.interpolated, false);
 });
 
 test("延长符按实际播放路线分别回读前一和弦与 Roman", () => {
@@ -527,6 +658,35 @@ test("非稳定速度播放持续继承当前拍号，并让 end 指定的末事
   assert.equal(plan.entries.at(-1).position, "2 2/4");
   assert.equal(plan.entries.at(-1).endMs, 8000);
   assert.equal(playbackEntryAt(plan, 7999), plan.entries.at(-1));
+});
+
+test("preview interpolates only bounded gaps on each LOOP pass without editing recorded rows", () => {
+  const result = parseMstruct("{BN:1}{TS:4/4}{1/8}C|,D|,{1/4}E|,F|,G|;");
+  const timeline = { metadata: { musicLength: "0:12" }, loop: "1,4/4,1,1,1/4;",
+    main: "{BN:1}{D:1/4}[100,1][5000,2],[,1][,2],[2100,1][8000,2],[3100,1];" };
+  const plan = buildMstructtimePlaybackPlan(result, timeline, 20, { interpolateTimestamps: true });
+  assert.equal(plan.ready, true, JSON.stringify(plan.errors));
+  assert.deepEqual(plan.entries.map(entry => entry.startMs), [120, 620, 1120, 2120, 3120, 5020, 5770, 6520, 8020]);
+  assert.deepEqual(plan.rows.map(row => row.milliseconds), [0, 100, null, null, 2100, 3100, 5000, null, null, 8000, null]);
+  assert.deepEqual(playbackEntriesForSlot(plan, result.measures[0].slots[1].start).map(entry => entry.pass), [1, 2]);
+  assert.equal(playbackEntryAt(plan, 5770).interpolated, true);
+});
+
+test("preview weights BPM, hidden BPM and MM, rounds cumulative positions and respects unmeasured gaps", () => {
+  const options = { interpolateTimestamps: true };
+  const times = (body, main) => {
+    const result = parseMstruct("{BN:1}{TS:adlib}{1/4}" + body);
+    const plan = buildMstructtimePlaybackPlan(result, { metadata: { musicLength: "0:12" }, main }, 0, options);
+    assert.equal(plan.ready, true, JSON.stringify([result.errors, plan.errors]));
+    return plan.entries.map(entry => entry.startMs);
+  };
+  const main = "{BN:1}{D:1/4}[0,1],,,[1000,1];";
+  assert.deepEqual(times("C|,D|,E|,F|;", main), [0, 333, 667, 1000]);
+  assert.deepEqual(times("{BPM:1/4=60}C|,{BPMhidden:1/4=120}D|,E|,F|;", main), [0, 500, 750, 1000]);
+  assert.deepEqual(times("{BPM:1/4=60}C|,{MM:1/4=1/2}D|,E|,F|;", main), [0, 500, 750, 1000]);
+  assert.deepEqual(times("C|,{MM:1/4=1/2}D|,E|,F|;", main), [0, 500, 750, 1000]);
+  assert.deepEqual(times("C|,D|,E|,F|;", "{BN:1}{D:1/4}[,1],[400,1],[700,1],[,1];"), [400, 700]);
+  assert.deepEqual(times("C|,D|;...{BN:3}{TS:adlib}{1/4}E|,F|;", "{BN:1}{D:1/4}[100,1];{BN:3}{D:1/4}[,1],[3000,1];"), [100, 3000]);
 });
 
 test("尚未录入事件的有效时间轴仍能启动播放时钟", () => {

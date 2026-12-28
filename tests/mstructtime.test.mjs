@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createTimelineHistory, selectTimelineRows } from "../src/ui/timeline-table-editing.js";
 import { readFile } from "node:fs/promises";
+import { buildMstructtimePlaybackPlan } from "../src/core/mstruct-playback.js";
 import { planMstructtimeBulkFill, validateMstructtimeBulkFields } from "../src/core/mstructtime-bulk-fill.js";
 import { parseMstruct } from "../src/core/mstruct.js";
 import { compileProfileDocument } from "../src/core/profile-document.js";
@@ -295,6 +296,20 @@ test("timeline table selection supports ranges, toggles, additive ranges and fix
   state = selectTimelineRows(state.selected, state.anchor, 3, { shiftKey: true });
   assert.deepEqual([...state.selected], [1, 2, 3]);
   assert.deepEqual([...selectTimelineRows(new Set([7]), 7, 4, { shiftKey: true }).selected], [4, 5, 6, 7]);
+});
+
+test("Renderer Test unison, pedal and slash sevenths with a sparse timeline", async () => {
+  const read = path => readFile(new URL(path, import.meta.url), "utf8");
+  const document = parseMstructDocument(await read("./fixtures/pedal-preview.mstruct"));
+  const profile = await verifyMstructProfile(JSON.parse(await read("../src/config/official-profile.json")));
+  const analysis = compileProfileDocument(document, profile);
+  assert.equal(analysis.ok, true, JSON.stringify(analysis.errors));
+  assert.deepEqual(analysis.warnings, []);
+  const timeline = parseMstructtimeDocument(await read("./fixtures/" + document.metadata.mstructtimeFiles[0]));
+  assert.equal(timeline.ok, true, JSON.stringify(timeline.errors));
+  const plan = buildMstructtimePlaybackPlan(analysis, timeline, 0, { interpolateTimestamps: true });
+  assert.deepEqual(plan.entries.map(entry => entry.startMs), [500, 1500, 2500, 3500, 4500, 5000, 5500, 6500, 7500]);
+  assert.equal(plan.rows.filter(row => row.milliseconds === null).length, 4);
 });
 
 test("default K545 accepts event ranges corresponding to measures 24–29 and 30–50", async () => {

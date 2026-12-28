@@ -1,0 +1,14 @@
+METADATA:
+{MSTRUCT_FORMAT_VERSION}1
+{MSTRUCT_PROFILE_ID}org.mstruct.official/rulesets/1.1.0
+{MSTRUCT_PROFILE_HASH}sha256:0ea7e4d522c2587b1bc8dfbf56831df7168204f58c02aefd72c514155d8bc88a
+{SONG_NAME}持续音与时间戳预览 / Pedal and Timeline Preview
+{VERSION_NAME}Renderer Test
+{IS_STABLE_TEMPO}False
+{MSTRUCTTIME_1}pedal-preview-time-test0001.mstructtime
+END_METADATA
+
+MAIN:
+{BN:1}{TS:4/4}{1/4}{TC:C}Cadd2|I[5,2-],C|[5,1],<pedal:V>F/G|IV,</pedal>F/G|V7sus;
+{1/8}E/F|IV7sus,C/A|vi7,{1/4}Cadd9/E|I6,G|V,C|I;
+END_MAIN

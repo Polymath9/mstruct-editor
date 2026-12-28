@@ -168,6 +168,7 @@ export class IntervalStructure {
     this.polychordLowerNoteCount = options.polychordLowerNoteCount ?? (this.isPolychord ? 3 : 0);
     this.sourceHasSeventh = options.sourceHasSeventh;
     this.sourceSeventh = options.sourceSeventh;
+    this.slashUpper = options.slashUpper;
     this.items = intervals.map((item) => typeof item === "string" ? makeItem(item, "manual") : cloneItem(item));
     this.sort();
   }
@@ -184,9 +185,14 @@ export class IntervalStructure {
   // root and spelled seventh, including a seventh supplied by the bass itself.
   seventhAboveRoot(bass = null) {
     if (this.isSlashChord) return this.sourceSeventh;
+    return this.seventhAboveBass(bass);
+  }
+
+  // After slash conversion the intervals are spelled relative to the new bass.
+  seventhAboveBass(extraNote = null) {
     const intervals = new Set(this.items.filter(item => (item.degree - 1) % 7 === 6)
       .map(item => modulo(intervalSemitones(item), 12)));
-    if (bass && shiftedRootDegree(this.root, bass) === 7) intervals.add(ascendingPitchDistance(this.root, bass));
+    if (extraNote && shiftedRootDegree(this.root, extraNote) === 7) intervals.add(ascendingPitchDistance(this.root, extraNote));
     if (intervals.size !== 1) return null;
     return { root: rootPitchClass(this.root), semitones: [...intervals][0] };
   }
@@ -196,6 +202,7 @@ export class IntervalStructure {
       isSlashChord: this.isSlashChord, isPolychord: this.isPolychord,
       polychordLowerNoteCount: this.polychordLowerNoteCount,
       sourceHasSeventh: this.sourceHasSeventh, sourceSeventh: this.sourceSeventh,
+      slashUpper: this.slashUpper,
     });
   }
 
@@ -290,6 +297,7 @@ export class IntervalStructure {
     if (this.isSlashChord) {
       throw new ChordSyntaxError("slash-nested", sourceSpan.start, sourceSpan.end, {}, "A slash chord cannot receive another bass note.");
     }
+    this.slashUpper = { bass: rootPitchClass(this.root), hasSeventh: this.hasSeventh, seventh: this.seventhAboveRoot() };
     this.sourceHasSeventh = this.hasSeventh || shiftedRootDegree(this.root, slashRoot) === 7;
     this.sourceSeventh = this.seventhAboveRoot(slashRoot);
     const oldRoot = this.root;

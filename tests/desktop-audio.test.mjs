@@ -10,6 +10,7 @@ test("repeated recording context shares its pending load without stopping or rep
     audioFind: context => { contexts.push(context); return new Promise(resolve => { finish = resolve; }); },
   } });
   const pending = audio.refresh();
+  assert.deepEqual(commands.at(-1), ["bgm-pending", pending]);
   assert.equal(audio.refresh(), pending); assert.equal(contexts.length, 1);
   finish({ url: "test:first", name: "first.wav" }); await pending;
   const count = commands.length;

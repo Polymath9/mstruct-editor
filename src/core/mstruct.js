@@ -838,7 +838,7 @@ export function parseMstruct(input, options = {}) {
   return {
     source,
     errors,
-    warnings: collectRomanWarnings(measures, source),
+    warnings: collectRomanWarnings(measures, source, globalTags),
     measures,
     flow,
     playbackRoute,

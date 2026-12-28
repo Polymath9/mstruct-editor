@@ -58,7 +58,14 @@ test("Roman validation compares bass pitch classes and recognizes seventh figure
   assert.equal(check("Gadd7|VM7").length, 0);
   assert.equal(check("G6|V").length, 0);
   assert.ok(check("C/B|I").some(warning => warning.romanCode === "seventh-figure-missing"));
-  assert.equal(check("C/A|vi").length, 0);
+  assert.equal(check("C/A|vi")[0].romanCode, "seventh-figure-missing");
+  for (const body of ["C/A|vi7", "Cadd9/E|I6", "F/G|V7sus", "E/F|IV7sus", "C/D|V7sus/V"]) {
+    assert.deepEqual(check(body), [], body);
+  }
+  assert.equal(check("F/G|V")[0].romanCode, "seventh-figure-missing");
+  assert.equal(check("F/G|VM7sus")[0].romanCode, "seventh-quality-mismatch");
+  assert.equal(check("E/F|IVDM7sus")[0].romanCode, "seventh-quality-mismatch");
+  assert.equal(check("F/G|V7sus\\\\V")[0].details.roman, "V");
   assert.equal(check("Cdim7|io", "c")[0].romanCode, "seventh-figure-missing");
   assert.equal(check("G7|V[b7,5,3-x]").length, 0);
   assert.equal(check("G7/B|nVII[6,5-x]").length, 0);
@@ -446,6 +453,12 @@ test("general figured bass validates order, count, applied target, interruption,
 });
 
 test("general figured bass renders repeated figures while deduplicating the Roman structure", () => {
+  const first = parse("I[5,2-]");
+  const unison = parse("[5,1]", "M", { rootDegree: first.structure.rootDegree, figureCount: 2, applied: [] });
+  assert.deepEqual(unison.generalFigure.figures.map(figure => figure.text), ["5", "1"]);
+  assert.deepEqual(unison.structure.values, ["1", "5"]);
+  assert.deepEqual(parse("I[5,1-x]").structure.values, ["1", "5"]);
+  for (const invalid of ["I[5,0-x]", "I[15,1-x]", "I[1,2-x]", "I[1-x]"]) assert.throws(() => parse(invalid));
   const repeated = parse("I[8,6,6-]");
   assert.deepEqual(repeated.generalFigure.figures.map((figure) => figure.text), ["8", "6", "6"]);
   assert.deepEqual(repeated.structure.values, ["1", "6"]);

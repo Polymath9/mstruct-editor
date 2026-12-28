@@ -34,16 +34,34 @@ export function romanHasSeventhFigure(result) {
     || present.has(4) && present.has(3) || present.has(4) && present.has(2);
 }
 
-export function collectRomanValidationWarnings(measures, source) {
+// Resolve each pedal once, including when its first event has no chord.
+function createPedalMatcher(globalTags) {
+  const globals = globalTags.filter(tag => tag.pedalDegree);
+  const pitches = new Map();
+  return (slot, event) => {
+    if (!globals.length && !slot.activeTags.length && !slot.tags.length) return [];
+    const tags = [...globals, ...slot.activeTags, ...slot.tags].filter(tag => tag.pedalDegree);
+    const tonic = tonalReferencePitchClass(event.tonalCenter);
+    return tags.map(tag => {
+      const key = tag.rangeId ?? tag;
+      if (!pitches.has(key)) pitches.set(key, tonic === null ? null : degreePitch(tonic, tag.pedalDegree));
+      return pitches.get(key);
+    });
+  };
+}
+
+export function collectRomanValidationWarnings(measures, source, globalTags = []) {
   const warnings = [];
+  const pedalPitches = createPedalMatcher(globalTags);
   for (const measure of measures) for (const slot of measure.slots) for (const event of slot.events) {
+    const pedals = pedalPitches(slot, event);
     const structure = event.chordResult?.structure;
     if (!structure) continue;
     const notes = structure.toMidiNotes();
     if (!notes.length || !notes.every(Number.isFinite)) continue;
     const actual = pitchClass(Math.min(...notes));
-    const hasSeventh = structure.hasSeventh;
-    const seventh = !structure.isPolychord && hasSeventh ? structure.seventhAboveRoot() : null;
+    const upper = !structure.isPolychord && pedals.includes(actual) ? structure.slashUpper : null;
+    const bassSeventh = structure.isSlashChord && !structure.isPolychord ? structure.seventhAboveBass() : null;
     for (const layer of event.romanLayers ?? [event]) {
       const tonic = tonalReferencePitchClass(layer.tonalCenter ?? event.tonalCenter);
       if (tonic === null) continue;
@@ -52,10 +70,18 @@ export function collectRomanValidationWarnings(measures, source) {
         if (!result) continue;
         const start = layer[`${field}Start`] ?? layer.start;
         const end = layer[`${field}End`] ?? start + result.source.length;
+        const bass = result.structure?.items[0];
+        const expected = bass ? degreePitch(tonic, bass) : null;
+        // Use a complete reading. The pedal cannot supply a seventh to the upper chord.
+        const useUpper = upper && expected === upper.bass && expected !== actual;
         // Augmented-sixth symbols define their own harmony: an enharmonic
         // seventh in the chord spelling does not require ordinary 7/65/43/42.
         if (!structure.isPolychord && !AUGMENTED_SIXTH_MODES.has(result.noteNameSpecial)) {
           const hasFigure = romanHasSeventhFigure(result);
+          const root = result.structure?.rootDegree;
+          const fromBass = bassSeventh && root && degreePitch(tonic, root) === actual;
+          const hasSeventh = useUpper ? upper.hasSeventh : Boolean(fromBass || structure.hasSeventh);
+          const seventh = useUpper ? upper.seventh : fromBass ? bassSeventh : structure.seventhAboveRoot();
           const mismatch = hasFigure ? seventhQualityMismatch(seventh, result.structure, tonic) : null;
           if (hasSeventh !== hasFigure || mismatch) {
             const romanCode = mismatch ? "seventh-quality-mismatch"
@@ -66,10 +92,7 @@ export function collectRomanValidationWarnings(measures, source) {
             });
           }
         }
-        const bass = result?.structure?.items[0];
-        if (!bass) continue;
-        const expected = degreePitch(tonic, bass);
-        if (expected === actual) continue;
+        if (!bass || expected === actual || useUpper) continue;
         makeError(warnings, source, "roman-bass-mismatch", start, end, {
           severity: "warning", domain: "roman", romanCode: "bass-mismatch", romanValidation: true,
           details: { tonalCenter: layer.tonalCenter ?? event.tonalCenter, roman: result.source,

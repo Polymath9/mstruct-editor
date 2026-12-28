@@ -4,12 +4,11 @@ export function setupDesktopAudioRuntime({ api, context, command }) {
   let request = 0, contextKey = null, pendingRefresh = null;
   async function load(result, serial) {
     if (serial !== request || result?.cancelled) return;
-    command("bgm-clear");
     if (!result?.url) return;
     const response = await fetch(result.url);
     if (!response.ok) return;
     const blob = await response.blob();
-    if (serial === request) command("bgm-file", new File([blob], result.name, { type: blob.type }));
+    if (serial === request) await command("bgm-file", new File([blob], result.name, { type: blob.type }));
   }
   return {
     refresh() {
@@ -21,6 +20,7 @@ export function setupDesktopAudioRuntime({ api, context, command }) {
       pendingRefresh = (async () => {
         try { await load(await api.audioFind(value), serial); } catch { /* Missing audio leaves the picker available. */ }
       })();
+      command("bgm-pending", pendingRefresh);
       return pendingRefresh;
     },
     async choose(media = "audio") { const serial = ++request; command("stop"); await load(await api.audioChoose({ ...context(), media }), serial); },

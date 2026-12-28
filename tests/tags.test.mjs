@@ -49,6 +49,21 @@ const semanticTagConfig = parseSemanticTagConfigCsv({ cadenceCsv, tonalCsv, sequ
 const defaultTagConfig = parseTagConfigCsv(defaultCsv);
 const defaultFormTagConfig = parseFormTagConfigCsv(await readFile(new URL("../src/config/form-tags.csv", import.meta.url), "utf8"));
 
+test("pedal validation locks the opening pitch and checks one complete chord reading", () => {
+  const options = { tagConfig: defaultTagConfig, semanticTagConfig, romanConfig };
+  const check = (body, global = "") => {
+    const globalTags = parseGlobalTagList(global, options).tags;
+    const result = parseMstruct("{BN:1}{TS:adlib}{1/4}{TC:C}" + body + ";", { ...options, globalTags });
+    assert.equal(result.ok, true, JSON.stringify(result.errors));
+    return result.warnings.filter(w => w.romanValidation).map(w => [w.details.roman, w.romanCode]);
+  };
+  assert.deepEqual(check("<pedal:V>F/G|IV,F/G|V7sus,</pedal>F/G|IV,F/G|IV"), [["IV", "bass-mismatch"]]);
+  assert.deepEqual(check("<pedal:V>X,{TC:F}F/G|I,<*/pedal>F/C|I"), [["I", "bass-mismatch"]]);
+  assert.deepEqual(check("<pedal:nVII>C/B|I,</pedal>C/B|I7"), [["I7", "seventh-figure-unexpected"]]);
+  assert.deepEqual(check("F/G|IV,F7/G|IVDM7,F7/G|IV7", "</pedal:V>"), [["IV7", "seventh-quality-mismatch"]]);
+  assert.deepEqual(check("<pedal:V>F/G|IV\\\\V7sus,</pedal>F/G|ii"), [["ii", "bass-mismatch"]]);
+});
+
 test("detached endpoints display the localized ending for every ranged tag family", () => {
   const options = { tagConfig: defaultTagConfig, formTagConfig: defaultFormTagConfig, semanticTagConfig, romanConfig };
   const cases = [

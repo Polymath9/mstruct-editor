@@ -230,8 +230,8 @@ export function buildPlaybackPlan(result, offsetMs = 0) {
   };
 }
 
-export function buildMstructtimePlaybackPlan(result, timelineDocument, temporaryOffset = 0) {
-  const generated = buildMstructtimeEventRows(result, timelineDocument?.loop ?? "", timelineDocument?.main ?? "");
+export function buildMstructtimePlaybackPlan(result, timelineDocument, temporaryOffset = 0, options = {}) {
+  const generated = buildMstructtimeEventRows(result, timelineDocument?.loop ?? "", timelineDocument?.main ?? "", options);
   const offset = parsePlaybackOffset(temporaryOffset) ?? 0;
   const assigned = [];
   const projectForms = createFormRouteProjector();
@@ -259,7 +259,8 @@ export function buildMstructtimePlaybackPlan(result, timelineDocument, temporary
       previousChordItems = harmony.nextChordItems;
       previousRomanItems = harmony.nextRomanItems;
     }
-    if (row.milliseconds === null) {
+    const milliseconds = row.milliseconds ?? generated.estimates?.get(row.number);
+    if (milliseconds === undefined) {
       if (row.kind !== "event" || !isPianoContinuation(row.source) || playbackMidiNotes(row.source)?.length) pianoBreakBefore = true;
       continue;
     }
@@ -269,8 +270,9 @@ export function buildMstructtimePlaybackPlan(result, timelineDocument, temporary
       rowNumber: row.number,
       pass: row.pass,
       slotId: row.slotId,
-      startMs: Math.max(0, row.milliseconds + offset),
-      endMs: Math.max(0, row.milliseconds + offset),
+      startMs: Math.max(0, milliseconds + offset),
+      endMs: Math.max(0, milliseconds + offset),
+      interpolated: row.milliseconds === null,
       position: `${row.measure} ${row.beat}`,
       midiNotes: row.kind === "event" ? playbackMidiNotes(row.source) : null,
       pianoBreakBefore,

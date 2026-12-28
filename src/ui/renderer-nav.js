@@ -467,6 +467,7 @@ export function setupRendererNav({ tr, rendererCanvas, isHostedViewer, desktopPr
       if (command === "piano") playback.setPianoEnabled(value);
       if (command === "volume") playback.setBgmVolume(value);
       if (command === "bgm-file") return playback.loadBgmFile(value);
+      if (command === "bgm-pending") playback.waitForRecording(value);
       if (command === "bgm-clear") playback.clearBgmFile();
       if (command === "scrub-start") playback.beginScrub(value);
       if (command === "scrub-preview") playback.previewScrub(value);

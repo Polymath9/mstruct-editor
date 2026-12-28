@@ -14,6 +14,13 @@ import native from "../desktop/video-export.cjs";
 import { EventEmitter } from "node:events";
 import capture from "../desktop/raster-capture.cjs";
 
+test("timeline video piano attacks follow the same interpolated preview as the score", () => {
+  const result = parseMstruct("{BN:1}{TS:3/4}{1/4}C|,D|,E|;");
+  const timelineDocument = { metadata: { musicLength: "0:04" }, main: "{BN:1}{D:1/4}[500,1],[,1],[2500,1];" };
+  const model = createVideoExportPlan(result, { isStableTempo: false }, { timelineDocument, interpolateTimestamps: true });
+  assert.deepEqual(pianoExportEvents(model.plan).map(event => event.startMs), [500, 1500, 2500]);
+});
+
 function markerImage(sequence) {
   const size = { width: 100, height: 20 }, bitmap = Buffer.alloc(size.width * size.height * 4, 255);
   const bits = `10100101${(sequence >>> 0).toString(2).padStart(32, '0')}`;

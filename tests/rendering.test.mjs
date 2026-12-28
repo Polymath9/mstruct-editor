@@ -606,7 +606,8 @@ test("播放控制组提供钢琴、本地 BGM、竖向音量与同步状态", (
   assert.match(playbackSource, /pianoPlayer\.play\(transposeMidiNotes\(entry\.midiNotes, getPreferences\(\), \{ audio: true \}\), \{ durationSeconds: remainingSeconds \}\)/);
   assert.match(playbackSource, /mode = bgmHasRemaining\(\) \? "bgm-tail" : "paused"/);
   assert.match(playbackSource, /bgmAudio\.addEventListener\("ended", handleBgmEnded\)/);
-  assert.match(playbackSource, /bgmAudio\.currentTime \* 1000 - elapsedMs/);
+  assert.match(playbackSource, /elapsedMs = liveElapsedMs\(now\)/);
+  assert.doesNotMatch(playbackSource, /syncBgmClock/);
   assert.match(playbackSource, /mode = "stopped"[\s\S]*displayedPosition = EMPTY_POSITION[\s\S]*clearHighlight\(\)/);
   assert.match(playbackSource, /matchingRows = stableTempo[\s\S]*plan\.rows/);
   assert.match(playbackSource, /if \(lastSelectedSlotId === String\(slotId\)\)[\s\S]*selectedSlotPassIndex = \(selectedSlotPassIndex \+ 1\) % choices\.length/);
@@ -694,6 +695,7 @@ test("全局播放延迟默认负 30 毫秒，并与曲目及临时 offset 按�
     sharp9AsFlat10: true,
     durationDisplayMode: "note",
     durationStemDown: false,
+    interpolateTimestamps: false,
     globalPlaybackOffset: -30,
   });
   assert.equal(normalizeRendererPreferences({ globalPlaybackOffset: -45 }).globalPlaybackOffset, -45);
@@ -704,7 +706,7 @@ test("全局播放延迟默认负 30 毫秒，并与曲目及临时 offset 按�
   assert.match(mainSource, /userOffset: chordPreferences\.globalPlaybackOffset/);
   assert.match(navSource, /playback\.setDocument\(\{ result, stableTempo: isStableTempo, globalOffset, userOffset, timelineDocument \}\)/);
   assert.match(playbackSource, /const playbackOffset = userOffset \+ temporaryOffset \+ \(stableTempo \? globalOffset : 0\)/);
-  assert.match(playbackSource, /buildMstructtimePlaybackPlan\(result, timelineDocument, playbackOffset\)/);
+  assert.match(playbackSource, /buildMstructtimePlaybackPlan\(result, timelineDocument, playbackOffset, getPreferences\(\)\)/);
   assert.match(rendererSettingsSource, /globalPlaybackOffset\.value = String\(preferences\.globalPlaybackOffset\)/);
   assert.match(rendererSettingsSource, /window\.localStorage\.setItem\(storageKey, JSON\.stringify\(next\)\)/);
 });

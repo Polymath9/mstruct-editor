@@ -8,7 +8,7 @@ export function createVideoExportPlan(result, metadata, playback = {}, fps = VID
   const offset = (playback.userOffset ?? 0) + (playback.temporaryOffset ?? 0);
   const plan = metadata.isStableTempo
     ? buildPlaybackPlan(result, offset + (Number(metadata.offset) || 0))
-    : buildMstructtimePlaybackPlan(result, playback.timelineDocument, offset);
+    : buildMstructtimePlaybackPlan(result, playback.timelineDocument, offset, playback);
   if (!result?.ok || !plan.ready || plan.durationMs <= 0) throw new Error("videoPlaybackUnavailable");
   const durationMs = Math.max(plan.durationMs, Number(playback.bgmDurationMs) || 0);
   if (!Number.isFinite(durationMs) || durationMs > 6 * 60 * 60 * 1000) throw new Error("videoTooLong");

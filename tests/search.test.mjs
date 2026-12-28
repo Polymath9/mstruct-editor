@@ -84,6 +84,11 @@ test("Roman suffixes use configured identities rather than arbitrary text ending
   }
 });
 
+test("a 2–1 resolution keeps the authored unison in exact and wildcard searches", () => {
+  const projection = compile("{BN:1}{D:1}{TS:adlib}{TC:C}|I[5,2-],|[5,1];");
+  for (const query of ["*|I[5,1]", "*|[5,1]", "*|I[1,*]"]) assert.equal(search(projection, query).length, 1, query);
+});
+
 test("Roman figure wildcards match unordered whole figures with multiplicity", () => {
   const projection = compile("{BN:1}{D:1}{TS:adlib}{TC:C}|V[5,4,3-],|[5,4,3-x];|V[5,4,3,2-x];|V[5,4-x];|V[5,5,4-x];|V[5,b4,3-x];");
   for (const [query, count] of [
@@ -92,7 +97,7 @@ test("Roman figure wildcards match unordered whole figures with multiplicity", (
     ["*|V([5,4,?]||[b4,5,*])", 4], ["*|V*!([5,4,*])", 2],
     ["*|*[5,4,*]", 4], ["*|[5,4]", 1],
   ]) assert.equal(search(projection, query).length, count, query);
-  for (const query of ["*|[?]", "*|[1,*]", "*|[5,b*,?]", "*|[5,4,3,2,*]"]) {
+  for (const query of ["*|[?]", "*|[0,*]", "*|[5,b*,?]", "*|[5,4,3,2,*]"]) {
     assert.equal(parseMstructSearchQuery(query, options).ok, false, query);
   }
 });
@@ -651,7 +656,7 @@ test("figure heads remain independent in both modulation layers and keep Roman p
 
 test("figure queries validate the list while the document parser keeps authored chain requirements", () => {
   for (const field of ["V[6,4]", "*[6,4]", "[6,4]"]) assert.equal(parseMstructSearchQuery(`*|${field}`, options).ok, true, field);
-  for (const field of ["V[3,5]", "V[6,1]", "V[15,4]", "V[6]", "V[6,4--]", "V[6,4]extra"]) assert.equal(parseMstructSearchQuery(`*|${field}`, options).ok, false, field);
+  for (const field of ["V[3,5]", "V[6,0]", "V[15,4]", "V[6]", "V[6,4--]", "V[6,4]extra"]) assert.equal(parseMstructSearchQuery(`*|${field}`, options).ok, false, field);
   const document = parseMstruct("{BN:1}{D:1}{TS:adlib}{TC:C}G|V[6,4];", options);
   assert.equal(document.ok, false);
   assert.ok(document.errors.some((error) => error.code === "roman-figured-chain-required"));

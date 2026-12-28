@@ -426,7 +426,6 @@ class RomanParser {
       const value = rawPart.trim();
       const spanStart = cursor + leading;
       const parsed = parseDegreeToken(value, { allowNatural: true, maxDegree: 14, start: spanStart, end: spanStart + Math.max(1, value.length) });
-      if (parsed.degree < 2) this.error("figured-range", spanStart, spanStart + value.length, { token: value }, "General figured-bass numbers must be from 2 to 14.");
       if (parsed.degree > previous) this.error("figured-order", spanStart, spanStart + value.length, { token: value }, "General figured-bass numbers must descend.");
       previous = parsed.degree;
       figures.push({ ...parsed, text: value, start: spanStart, end: spanStart + value.length });

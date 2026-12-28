@@ -1,4 +1,5 @@
 import { addRational, equalRational, rational, rationalLabel } from "./mstruct-rational.js";
+import { interpolateTimelineRows } from "./mstructtime-interpolation.js";
 import { mstructtimeTimestampKey, parseMstructtimeLoop, parseMstructtimeMain } from "./mstructtime-document.js";
 
 function subtractRational(left, right) {
@@ -152,7 +153,7 @@ export function buildMstructtimeRoute(result, loopSource = "") {
   return { ok: errors.length === 0, nodes, route: errors.length ? [] : route, errors };
 }
 
-export function buildMstructtimeEventRows(result, loopSource = "", mainSource = "") {
+export function buildMstructtimeEventRows(result, loopSource = "", mainSource = "", { interpolateTimestamps = false } = {}) {
   const route = buildMstructtimeRoute(result, loopSource);
   const parsedMain = parseMstructtimeMain(mainSource);
   const errors = [...route.errors, ...parsedMain.errors];
@@ -184,7 +185,8 @@ export function buildMstructtimeEventRows(result, loopSource = "", mainSource = 
     if (row.milliseconds < previous) errors.push({ code: "mstructtime-timestamp-order", line: 1, details: { number: row.number } });
     previous = row.milliseconds;
   }
-  return { ok: errors.length === 0, rows, entries: parsedMain.entries, errors };
+  const estimates = interpolateTimestamps && !errors.length ? interpolateTimelineRows(rows, route.route) : undefined;
+  return { ok: errors.length === 0, rows, entries: parsedMain.entries, errors, estimates };
 }
 
 function bracketEntries(entries) {

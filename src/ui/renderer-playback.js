@@ -7,6 +7,7 @@ import {
 } from "../core/mstruct-playback.js";
 import { DEFAULT_GLOBAL_PLAYBACK_OFFSET } from "../core/renderer-preferences.js";
 import { transposeMidiNotes } from "../core/transposition.js";
+import { decodedMp3Preview } from "./renderer-mp3-preview.js";
 
 const EMPTY_POSITION = "—";
 const SUPPORTED_BGM_EXTENSION = /\.(?:mp3|wav)$/i;
@@ -51,6 +52,7 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
   let bgmFileName = "";
   let bgmUrl = null;
   let bgmSourceFile = null;
+  let pendingRecording = null;
   let bgmLoadPromise = null;
   let cancelBgmLoad = null;
   let bgmLoadId = 0;
@@ -72,9 +74,13 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
   }
 
   function liveElapsedMs(now = performance.now()) {
-    if (mode === "playing") return clamp(now - playbackAnchor, 0, plan.durationMs);
-    if (mode === "bgm-tail") return Math.max(plan.durationMs, now - playbackAnchor);
-    return elapsedMs;
+    if (mode !== "playing" && mode !== "bgm-tail") return elapsedMs;
+    // A stalled decoder must hold the score too. Never seek to catch up with a frame timer.
+    let time = now - playbackAnchor;
+    if (bgmReady && !bgmAudio.paused && Number.isFinite(bgmAudio.currentTime)) {
+      time = bgmAudio.seeking ? elapsedMs : bgmAudio.currentTime * 1000;
+    }
+    return mode === "bgm-tail" ? Math.max(plan.durationMs, time) : clamp(time, 0, plan.durationMs);
   }
 
   function positionAt(value) {
@@ -230,6 +236,7 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
     if (!bgmReady) return;
     const target = elapsedMs / 1000;
     const bounded = Number.isFinite(bgmAudio.duration) ? Math.min(target, bgmAudio.duration) : target;
+    if (Math.abs(bgmAudio.currentTime - bounded) < 0.0005) return;
     try {
       bgmAudio.currentTime = Math.max(0, bounded);
     } catch {
@@ -246,10 +253,18 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
   function startBgm() {
     if (!bgmReady) return;
     seekBgm();
-    if (Number.isFinite(bgmAudio.duration) && bgmAudio.currentTime >= bgmAudio.duration) return;
+    if (Number.isFinite(bgmAudio.duration) && elapsedMs >= bgmAudio.duration * 1000) {
+      bgmAudio.pause();
+      return;
+    }
     bgmAudio.muted = false;
     if (!bgmAudio.paused) return;
-    void bgmAudio.play().catch(() => setNotice("bgm-playback-failed", 2500));
+    const request = playRequestId;
+    void bgmAudio.play().catch(() => {
+      if (request !== playRequestId || !isPlaybackRunning()) return;
+      playbackAnchor = performance.now() - elapsedMs;
+      setNotice("bgm-playback-failed", 2500);
+    });
   }
 
   function primeBgmForPianoLoad() {
@@ -260,11 +275,6 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
       bgmAudio.muted = false;
       setNotice("bgm-playback-failed", 2500);
     });
-  }
-
-  function syncBgmClock() {
-    if (!bgmReady || bgmAudio.paused) return;
-    if (Math.abs(bgmAudio.currentTime * 1000 - elapsedMs) > 180) seekBgm();
   }
 
   function bgmHasRemaining() {
@@ -289,21 +299,13 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
 
   function tick(now) {
     if (!isPlaybackRunning()) return;
-    if (mode === "bgm-tail") {
-      elapsedMs = Math.max(plan.durationMs, now - playbackAnchor);
-      updateActive();
-      syncBgmClock();
-      emit();
-      animationFrame = requestAnimationFrame(tick);
-      return;
-    }
-    elapsedMs = clamp(now - playbackAnchor, 0, plan.durationMs);
-    if (elapsedMs >= plan.durationMs) {
+    elapsedMs = liveElapsedMs(now);
+    if (bgmReady && !bgmAudio.paused) playbackAnchor = now - elapsedMs;
+    if (mode === "playing" && elapsedMs >= plan.durationMs) {
       finishNaturally();
       return;
     }
     updateActive();
-    syncBgmClock();
     emit();
     animationFrame = requestAnimationFrame(tick);
   }
@@ -321,6 +323,10 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
       return;
     }
     const requestId = ++playRequestId;
+    if (pendingRecording) {
+      await pendingRecording;
+      if (requestId !== playRequestId || !enabled()) return;
+    }
     if (countInEnabled && mode === "stopped" && elapsedMs === 0) {
       mode = "countdown";
       for (const value of [3, 2, 1]) {
@@ -380,9 +386,7 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
       return;
     }
     const wasBgmTail = mode === "bgm-tail";
-    elapsedMs = wasBgmTail
-      ? Math.max(plan.durationMs, performance.now() - playbackAnchor)
-      : clamp(performance.now() - playbackAnchor, 0, plan.durationMs);
+    elapsedMs = liveElapsedMs();
     mode = wasBgmTail ? "bgm-tail-paused" : "paused";
     cancelFrame();
     pauseAudio();
@@ -410,7 +414,7 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
     const playbackOffset = userOffset + temporaryOffset + (stableTempo ? globalOffset : 0);
     plan = stableTempo
       ? buildPlaybackPlan(result, playbackOffset)
-      : buildMstructtimePlaybackPlan(result, timelineDocument, playbackOffset);
+      : buildMstructtimePlaybackPlan(result, timelineDocument, playbackOffset, getPreferences());
     if (!enabled()) {
       mode = "stopped";
       selecting = false;
@@ -518,6 +522,10 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
   }
 
   function resetBgmSource() {
+    if (bgmReady && isPlaybackRunning()) {
+      elapsedMs = liveElapsedMs();
+      playbackAnchor = performance.now() - elapsedMs;
+    }
     bgmAudio.pause();
     bgmAudio.removeAttribute("src");
     bgmAudio.load();
@@ -528,20 +536,11 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
     bgmFileName = "";
   }
 
-  async function loadBgmFile(file) {
-    if (!supportedBgmFile(file) && !(mediaElement && /\.mp4$/i.test(file?.name ?? ""))) {
-      setNotice("bgm-invalid", 2500);
-      return;
-    }
-    const loadId = ++bgmLoadId;
-    cancelBgmLoad?.();
-    cancelBgmLoad = null;
-    resetBgmSource();
-    bgmFileName = file.name;
+  function openMedia(file) {
+    if (bgmUrl) URL.revokeObjectURL(bgmUrl);
     bgmUrl = URL.createObjectURL(file);
     bgmAudio.src = bgmUrl;
-    setNotice("bgm-loading");
-    bgmLoadPromise = new Promise((resolve, reject) => {
+    return new Promise((resolve, reject) => {
       const cleanup = () => {
         bgmAudio.removeEventListener("canplay", loaded);
         bgmAudio.removeEventListener("error", failed);
@@ -555,13 +554,39 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
       bgmAudio.addEventListener("error", failed, { once: true });
       bgmAudio.load();
     });
+  }
+
+  async function prepareRecording(file, loadId) {
+    const current = () => loadId === bgmLoadId;
+    await openMedia(file);
+    if (!current()) return;
+    const preview = await decodedMp3Preview(file, bgmAudio.duration, current);
+    if (!preview || !current()) return;
+    try {
+      await openMedia(preview);
+    } catch {
+      if (current()) await openMedia(file);
+    }
+  }
+
+  async function loadBgmFile(file) {
+    if (!supportedBgmFile(file) && !(mediaElement && /\.mp4$/i.test(file?.name ?? ""))) {
+      setNotice("bgm-invalid", 2500);
+      return;
+    }
+    const loadId = ++bgmLoadId;
+    cancelBgmLoad?.();
+    resetBgmSource();
+    bgmFileName = file.name;
+    bgmLoadPromise = prepareRecording(file, loadId);
+    setNotice("bgm-loading");
     try {
       await bgmLoadPromise;
       if (loadId !== bgmLoadId) return;
       bgmReady = true;
       bgmSourceFile = file;
-      seekBgm();
-      if (isPlaybackRunning()) startBgm();
+      if (mode === "playing" || mode === "bgm-tail") startBgm();
+      else seekBgm();
       setNotice("bgm-ready", 1000);
     } catch {
       if (loadId !== bgmLoadId) return;
@@ -601,14 +626,12 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
     if (playFromSelection) {
       pauseAudio();
       mode = "paused";
-      seekBgm();
       activateEntry(entry);
       emit();
       void play();
     } else if (isPlaybackRunning()) {
       mode = "playing";
       playbackAnchor = performance.now() - elapsedMs;
-      seekBgm();
       startBgm();
       activateEntry(entry, { forcePiano: true });
     } else {
@@ -690,6 +713,13 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
 
   canvas.addEventListener("click", captureSelection, true);
   const handleBgmEnded = () => {
+    if (!bgmReady || !bgmAudio.ended) return;
+    if (mode === "playing") {
+      // The score may outlast the recording. Resume from the actual end of the audio.
+      elapsedMs = Math.max(elapsedMs, bgmAudio.currentTime * 1000);
+      playbackAnchor = performance.now() - elapsedMs;
+      return;
+    }
     if (mode !== "bgm-tail") return;
     cancelFrame();
     elapsedMs = Math.max(plan.durationMs, bgmAudio.currentTime * 1000);
@@ -761,13 +791,27 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
       emit();
     },
     loadBgmFile,
-    clearBgmFile() { bgmLoadId += 1; cancelBgmLoad?.(); resetBgmSource(); emit(); },
+    waitForRecording(promise) {
+      pendingRecording = promise;
+      void promise.finally(() => { if (pendingRecording === promise) pendingRecording = null; });
+    },
+    clearBgmFile() {
+      playRequestId += 1;
+      pendingRecording = null;
+      bgmLoadId += 1;
+      cancelBgmLoad?.();
+      bgmLoadPromise = null;
+      resetBgmSource();
+      emit();
+    },
     getState: state,
     getPreviousEntry(entry) { return plan.entries[plan.entries.indexOf(entry) - 1] ?? null; },
     getPlaybackEntries: () => plan.entries,
     async getExportSnapshot() {
+      if (pendingRecording) await pendingRecording;
       if (bgmLoadPromise) await bgmLoadPromise.catch(() => {});
       return { timelineDocument, temporaryOffset, userOffset, pianoEnabled, bgmVolume,
+        interpolateTimestamps: getPreferences().interpolateTimestamps === true,
         bgmDurationMs: bgmReady && Number.isFinite(bgmAudio.duration) ? bgmAudio.duration * 1000 : 0,
         bgmFile: bgmReady ? bgmSourceFile : null };
     },
@@ -789,7 +833,8 @@ export function createRendererPlayback({ canvas, onStateChange, requestScroll, c
       clearScrub();
       elapsedMs = clamp(Number(value) || 0, 0, plan.durationMs);
       if (isPlaybackRunning()) playbackAnchor = performance.now() - elapsedMs;
-      seekBgm();
+      if (mode === "playing" || mode === "bgm-tail") startBgm();
+      else seekBgm();
       updateActive({ forcePiano: true });
       emit();
     },

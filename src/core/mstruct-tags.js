@@ -50,6 +50,7 @@ function occurrence(kind, definition, lane, token, rangeId = null, visualMode = 
     enParts: detachedEnd && definition.enParts?.length
       ? [...definition.enParts, { type: "literal", value: " End" }] : definition.enParts,
     semanticKind: definition.semanticKind ?? null,
+    ...(definition.pedalDegree ? { pedalDegree: definition.pedalDegree } : {}),
     ...(definition.form ? { form: true, group: definition.group, replacePrevious: definition.replacePrevious,
       ...(definition.allowGlobal !== undefined ? { allowGlobal: definition.allowGlobal } : {}) } : {}),
     start: token.start,

@@ -200,7 +200,7 @@ function romanLabelParts(prefix, value, result, fixed = false) {
   ];
 }
 
-function definition({ key, token, durationMode, zhParts, enParts, semanticKind, tonalCenter = null, closingToken = null, detachedClosingToken = null }) {
+function definition({ key, token, durationMode, zhParts, enParts, semanticKind, pedalDegree, tonalCenter = null, closingToken = null, detachedClosingToken = null }) {
   return {
     key,
     token,
@@ -210,6 +210,7 @@ function definition({ key, token, durationMode, zhParts, enParts, semanticKind, 
     zhParts,
     enParts,
     semanticKind,
+    ...(pedalDegree ? { pedalDegree } : {}),
     tonalCenter,
     closingToken,
     detachedClosingToken,
@@ -268,6 +269,7 @@ export function resolveSemanticTagToken(content, { semanticTagConfig, romanConfi
       canCloseActive: false,
       definition: definition({
         key: "semantic:pedal",
+        pedalDegree: result.structure.rootDegree,
         token: `<pedal:${roman}>`,
         durationMode: 3,
         zhParts: romanLabelParts("持续音：", roman, result),
