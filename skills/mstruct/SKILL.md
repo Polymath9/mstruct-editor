@@ -7,12 +7,16 @@ description: >-
   writing or revising MStruct comments and correcting compiler errors.
   适用于扒谱、和声与曲式分析、生成或校订 MStruct 及其分析注释和时间轴校验。
 license: CC-BY-4.0
+metadata:
+  version: "1.0.4"
 ---
 
 # MStruct
 
 Respond in the user's language, including progress, questions and the final report.
 **用户用中文提问时用中文回复。** Keep source tokens literal.
+Always write analysis divisions in short form, including the first one.
+Use `{1/4}`, `{3/8}` or `{1}` without a D prefix. MStructTime has its own syntax.
 Always write on-score tempo directions in English, regardless of the user's language.
 This applies to `{TEMPO:…}` text only. Write comments in the requested language.
 
@@ -45,9 +49,9 @@ renders the result. A separate MStructTime file maps events to a particular reco
   form, phrase endings, distinctive details and returns before validation.
   Use [notation](references/notation.md) for tag and comment syntax. Keep a
   narrow correction, literal conversion or syntax check within its stated scope.
-- Write comments as one musician sharing a discovery with another. Learn how a
-  supplied example expresses an idea. Make independent judgments about the new
-  music. For a prose-only edit, preserve the author's claims and degree of certainty.
+- Write comments for a fellow musician. Identify a detail in the current music,
+  explain what makes it significant and distinguish observation from interpretation.
+  For a prose-only edit, preserve the author's claims and degree of certainty.
 - For a new analysis, read [the writing guide](references/write.md). For advanced syntax
   read [notation](references/notation.md) only as needed. For timestamps use
   [timeline](references/timeline.md).
@@ -82,4 +86,7 @@ renders the result. A separate MStructTime file maps events to a particular reco
    notation choices. Deliver your best working analysis first. Keep routine
    verification tasks out of the score and omit the list when nothing needs judgment.
 
-Respect the user's analytical approach. Do not infer a general convention from a worked example.
+Respect the user's analytical approach. Keep reusable guidance self-contained.
+When generalizing feedback, describe the musical evidence and the decision it
+supports. Keep private scores, recordings, comments and identifying details
+out of distributed instructions and examples.

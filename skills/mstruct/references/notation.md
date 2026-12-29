@@ -18,7 +18,7 @@ For a pivot from C to G, two Roman readings use `&` in the pivot region.
 The relationship after `M:` is expressed in the old key. Close the pivot with `{/M}`.
 
 ```text
-{BN:1}{TS:4/4}{D:1/4}{TC:C}{M:G|V}G|V&I,Am|vi&ii{/M},G|I,G|I;
+{BN:1}{TS:4/4}{1/4}{TC:C}{M:G|V}G|V&I,Am|vi&ii{/M},G|I,G|I;
 ```
 
 A direct change without a pivot can use `{MH:G|V}G|I` from C. For a provisional
@@ -29,7 +29,7 @@ The first two parallel minor ninths have no Roman reading. The last one
 provides a point of comparison with D minor.
 
 ```text
-{BN:1}{TS:4/4}{D:1}<Centricity:f>Fm7|i7;
+{BN:1}{TS:4/4}{1}<Centricity:f>Fm7|i7;
 </Centricity>{TC:None}N.C.;
 {TC:"d"}<Constant_Structure>Bm9|;Cm9|;Dm9|i7</Constant_Structure>;
 ```
@@ -58,7 +58,7 @@ The following slots illustrate placement. Assume the larger form and the
 instrumental run have already been established from the source.
 
 ```text
-{BN:1}{TS:4/4}{D:1}{TC:C}[F:A|1|a]</Pop_Form:Verse>C|I;
+{BN:1}{TS:4/4}{1}{TC:C}[F:A|1|a]</Pop_Form:Verse>C|I;
 </Scale_AlteredScale:G>G7#9|V7;
 [F:B|1|a]</Pop_Form:Chorus>C|I;
 ```
@@ -73,13 +73,13 @@ specific endings such as `</Seq>`.
 ## Sonata section syntax
 
 ```text
-{BN:1}{TS:4/4}{D:1/4}{TC:C}</Sonata_Form:E_Sub1>C|I,</Sonata_Form:E_Sub2>G|V,</Sonata_Form:D>Am|vi,</FORM_END:Sonata_Form>C|I;
+{BN:1}{TS:4/4}{1/4}{TC:C}</Sonata_Form:E_Sub1>C|I,</Sonata_Form:E_Sub2>G|V,</Sonata_Form:D>Am|vi,</FORM_END:Sonata_Form>C|I;
 ```
 
 ## Repeats and endings
 
 ```text
-{BN:1}{TS:4/4}{D:1}{TC:C}{||:}C|I;
+{BN:1}{TS:4/4}{1}{TC:C}{||:}C|I;
 {ENDING:1}G|V{/ENDING:1}{:||};
 {ENDING:2}C|I{/ENDING};
 ```

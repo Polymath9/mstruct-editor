@@ -33,10 +33,9 @@ separate issue. Request the missing material instead of judging the piece.
 
 For a whole piece, hear it through before detailed transcription when possible.
 Learn its idiom, instrumentation, production, harmonic vocabulary and usual
-rhythms. Use style to rank hypotheses. An augmented triad over a bass in J-pop
-may suggest a Blackadder chord early (`D[sp:blk]` or `Caug/D`). In a classical
-passage consider the competing spellings on their merits. Always test the notes
-and voice leading against the source.
+rhythms. Use style to rank hypotheses. When a familiar upper structure stands
+out, check the bass and inner voices for additional tones that could change
+the chord quality. Test competing spellings against the voice leading.
 
 Listen to a phrase with its lead-in and continuation. Follow individual lines
 and compare returns. Pick a musical question that a measurement can resolve,
@@ -66,11 +65,9 @@ short scripts appropriate to the source.
   across phrases. Does the melody transpose with the chords? Does one added
   note change the scale reading? Check exceptions against the original source.
 
-For example, suppose the vocal sounds more dissonant on a return. Line up
-both appearances of the phrase by beat and compare the vocal and bass pitches.
-If the vocal holds D while the bass moves from D to Eb, the same D becomes
-a major seventh above the bass. Replay the lead-in to check whether D really
-continues across the change. A short overlap in a spectrogram could be reverb.
+When a repeated melody sounds more dissonant, compare the interval between
+the sustained voice and the changing bass at the same beat in each statement.
+Replay the lead-in to distinguish a held note from a short reverb tail.
 
 If the evidence still conflicts, narrow the claim to what is clear. A pitch
 estimate or the CLI's expansion of your own chord label cannot establish
@@ -99,21 +96,17 @@ what an instrument played. Report material gaps in access or verification.
   other supported feature when it explains something the harmony misses.
   Attach it to the smallest faithful span. Skip routine motion and redundant tags.
 
-For example, an ascending piano run over C7#9 merits checking for C altered.
-Compare the line with C, Db, Eb, E, Gb, Ab, Bb and check its tonal anchor.
-If the line supports that reading, use the [scale tag](notation.md#tags-and-form)
-even if the whole run occupies one harmonic event. A sharp ninth or a few
-chromatic passing tones alone leave the scale undecided. Flag a worthwhile
-uncertainty by bar or time in the report.
+For a [scale tag](notation.md#tags-and-form), establish the line's tonal anchor
+and listen for the degrees that distinguish competing scales. Separate structural
+tones from chromatic approaches. One altered chord extension alone cannot
+establish a scale. A clear line can justify a tag within a single harmonic event.
 
 ## Writing comments
 
-Judge significance against the style, the piece's own habits and the particular
-moment. A tritone substitute can stand out in a song built on IV–V–iii–vi and
-pass without comment in a chromatic jazz arrangement. A German augmented sixth
-may surprise in a rhythm-game track and be routine in late Romantic opera.
-Keep the harmony and applicable tags accurate either way. Comment on what the
-listener gains from the explanation.
+Judge significance against the style and the piece's own habits. A harmony
+can stand out by interrupting an established pattern or by supporting a
+familiar melody in a different way. Explain the audible consequence when
+the symbols alone leave it unclear.
 
 Consider timbre, sampling, sound design, performance, lyrics, space and groove
 alongside theory. A familiar chord can become striking through a new synth
@@ -130,20 +123,11 @@ keep the subject, conditions and connecting words where they clarify the
 relationship. Short fragments work when the meaning is clear. Avoid a running
 tour of the score, staged suspense, personification and audit language.
 
-These are independent examples of phrasing. Use only observations supported
-by the current piece.
-
-- Instead of “记住这个动机，接下来它会给我们一个惊喜”, name the change.
-  “第二遍还是这几个音，只是钢琴比上一遍早了半拍进来。”
-  “The piano plays the same notes the second time, but comes in half a beat earlier.”
-- Instead of “中间音集待核”, say what is uncertain if it affects the reading.
-  “贝斯在这里弹的是D。吉他有没有把前面的F#延续到这一拍，我听不太清。”
-  “The bass plays D here. I can’t tell whether the guitar holds the F# into this beat.”
-- A longer comparison can explain an effect.
-  “前两遍唱到这里，伴奏都会跟着人声一起停。第三遍人声还是在同一个地方停下来，钢琴却把这几个音又弹了一遍。所以这次听起来，乐句好像多了半小节。”
-  “The first two times, the accompaniment stops with the voice. The third time,
-  the singer stops in the same place, but the piano repeats the last few notes.
-  It makes the phrase feel half a bar longer.”
+When comparing returns, identify the shared material and the voice that
+changes. Give the size or timing of the change when it helps the reader
+hear it. If that change affects the perceived phrase length, distinguish the
+impression from a measured change of meter or duration. When a detail is
+uncertain, identify the specific voice and explain which reading depends on it.
 
 State clear findings directly. Include an impression, analogy or open question
 when it genuinely helps. Never manufacture doubt, first-person listening claims

@@ -27,9 +27,9 @@ On macOS, run `sh "<app>/Contents/Resources/cli/mstruct" doctor`. In a source ch
 
 ## MStruct Skill
 
-[单独下载 Skill](https://github.com/Polymath9/mstruct-editor/releases/tag/skill-v1.0.0)。解压后，将含有 `SKILL.md` 的 `mstruct` 文件夹放到 `~/.agents/skills/` 下，告诉客户端编辑器所在路径。分析和校验使用上面的离线 CLI。个人偏好另存于 `~/.agents/mstruct-preferences.md`，可从[空白模板](skills/mstruct/references/user-preferences.md)开始。
+[单独下载 Skill](https://github.com/Polymath9/mstruct-editor/releases/tag/skill-v1.0.4)。解压后，将含有 `SKILL.md` 的 `mstruct` 文件夹放到 `~/.agents/skills/` 下，告诉客户端编辑器所在路径。分析和校验使用上面的离线 CLI。个人偏好另存于 `~/.agents/mstruct-preferences.md`，可从[空白模板](skills/mstruct/references/user-preferences.md)开始。
 
-[Download the Skill separately](https://github.com/Polymath9/mstruct-editor/releases/tag/skill-v1.0.0). Extract the `mstruct` folder containing `SKILL.md` into `~/.agents/skills/`. Tell your client where to find the editor for the offline CLI above. Keep personal preferences in `~/.agents/mstruct-preferences.md` using the [optional template](skills/mstruct/references/user-preferences.md).
+[Download the Skill separately](https://github.com/Polymath9/mstruct-editor/releases/tag/skill-v1.0.4). Extract the `mstruct` folder containing `SKILL.md` into `~/.agents/skills/`. Tell your client where to find the editor for the offline CLI above. Keep personal preferences in `~/.agents/mstruct-preferences.md` using the [optional template](skills/mstruct/references/user-preferences.md).
 
 ## 开发 / Development
 

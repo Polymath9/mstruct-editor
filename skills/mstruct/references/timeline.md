@@ -3,6 +3,8 @@
 A timeline is specific to a recording. Keep the original .mstructtime and its parent
 analysis intact. Check the timeline alone for syntax and metadata. Add the parent
 analysis to check route and chronological order.
+The timeline parser requires a D prefix for divisions. Preserve the serializer's
+output here. The short division rule applies to the parent analysis.
 
 ```text
 mstruct timeline check take.mstructtime --analysis piece.mstruct

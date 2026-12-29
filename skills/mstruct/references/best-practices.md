@@ -85,7 +85,7 @@ The ninth above the bass is present as B-flat. The Roman figures show the
 seventh rising to the octave and the fourth resolving to the third.
 
 ```text
-{BN:1}{TS:4/4}{D:1/2}{TC:Ab}Eb7/Ab|I[7,5,4-],Ab|[8,5,3];
+{BN:1}{TS:4/4}{1/2}{TC:Ab}Eb7/Ab|I[7,5,4-],Ab|[8,5,3];
 ```
 
 When a suspension resolves over the same harmony, link the Roman events with
@@ -95,11 +95,11 @@ in the chord field can still be written as `sus4`. Use explicit intervals above
 the actual bass, including `b7` for a minor seventh and `b3` for a minor third.
 
 ```text
-{BN:1}{TS:4/4}{D:1/2}{TC:C}G7sus4|V[b7,5,4-],G7|[b7,5,3];
+{BN:1}{TS:4/4}{1/2}{TC:C}G7sus4|V[b7,5,4-],G7|[b7,5,3];
 Gsus4|V[5,4-],G|[5,3];
 Csus4|I[5,4-],C|[5,3];
 D7b9sus4|V[b7,5,4-]/V,D7b9|[b7,5,3]/V;
-{TC:d}{D:1}A7sus4|V[b7,5,4-];A7|[b7,5,3];
+{TC:d}{1}A7sus4|V[b7,5,4-];A7|[b7,5,3];
 ```
 
 The first list starts a chain with `-`. Continue with bare lists of the same
@@ -116,10 +116,14 @@ direct move from G7sus4 to C without an intervening G third supplies no G 4–3.
 Write `[F:section|occurrence|theme]` at the start of the relevant material.
 The capital letter names the large section. The **subscript** (third field)
 identifies a smaller theme within it, using a letter or number. The **superscript**
-(second field) counts appearances of the large section, starting at 1.
+(second field) counts appearances of that section and subtheme together, starting
+at 1. Keep a separate count for each pair across returns. With no subscript,
+count appearances of the section itself.
 
-- `[F:A|1|a]` → `[F:A|1|b]` changes theme within the first A.
-- `[F:A|2|a]` brings theme a back in the second A. `[F:A|2|1]` uses numeric theme 1.
+- `[F:A|1|a]` → `[F:A|1|b]` → `[F:A|2|a]` → `[F:A|1|c]` gives a its second
+  appearance while c appears for the first time. If b returns next, use
+  `[F:A|2|b]`. A new subtheme can first appear late in the piece.
+- `[F:A|2|1]` marks the second appearance of numeric theme 1 in A.
 - `[F:A||2]` means theme 2. `[F:A|2|]` means the second A. Leave unused fields
   empty. Resolve ambiguous labels such as `A2` from the music before recoding.
   Descriptive labels such as `[F:Intro||]` can stand alone. Where useful,
@@ -127,7 +131,34 @@ identifies a smaller theme within it, using a letter or number. The **superscrip
   from returns of the same transition (`[F:Transition|2|]`). A local role
   such as `[F:D||Tr]` can identify a transition within D.
 
+Compare the phrase lengths and corresponding downbeats on each return.
+A vocal pickup can precede the structural boundary. Give a transition its
+own form symbol when it forms a distinct passage. A short link occupying
+the last bar of an otherwise intact eight-bar phrase usually belongs to
+that phrase, even when it changes key. Its harmonic pattern can still carry
+a tag. A return of introductory material in the outro can keep its material
+letter while the preset tag describes its closing role.
+
 ## Evidence for tags
+
+Use a pedal tag when a sustained or reiterated pitch anchors a passage
+across changes of harmony. Follow that voice and the parts moving against it.
+The pitch can become a non-chord tone or remain a chord tone throughout,
+as in a tonic bass under I–IV64–I. An upper voice can also carry a pedal.
+A common tone between two chords alone, an octave doubling or a repeated
+note over one unchanged chord is insufficient.
+
+For piano, check the sounding bass through each pedal release. The damper
+pedal may sustain an earlier bass after a new note enters. Its markings
+alone do not establish a pedal point. When a non-chord bass pedal sounds
+under a chord, keep the bass in the chord symbol and analyze the harmony
+above it in the Roman numeral. When the bass belongs to the chord, show
+the inversion where it matters.
+
+For a sequence, identify the model and compare its repetitions in the melody,
+rhythm and harmony. End the tag on the last event of the last supported
+repetition. If the melodic model breaks off while the roots keep moving by
+fifths, the bass pattern alone does not extend the melodic sequence.
 
 For a full analysis, assess the form against the configured families. Use a
 matching preset when the structure supports it. If none fits, keep the form
