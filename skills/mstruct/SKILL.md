@@ -8,15 +8,15 @@ description: >-
   适用于扒谱、和声与曲式分析、生成或校订 MStruct 及其分析注释和时间轴校验。
 license: CC-BY-4.0
 metadata:
-  version: "1.0.4"
+  version: "1.0.5"
 ---
 
 # MStruct
 
 Respond in the user's language, including progress, questions and the final report.
 **用户用中文提问时用中文回复。** Keep source tokens literal.
-Always write analysis divisions in short form, including the first one.
-Use `{1/4}`, `{3/8}` or `{1}` without a D prefix. MStructTime has its own syntax.
+Always write divisions in short form in both MStruct and MStructTime MAIN,
+including the first one. Use `{1/4}`, `{3/8}` or `{1}` without a D prefix.
 Always write on-score tempo directions in English, regardless of the user's language.
 This applies to `{TEMPO:…}` text only. Write comments in the requested language.
 

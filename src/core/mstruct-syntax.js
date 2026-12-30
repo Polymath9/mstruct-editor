@@ -1,5 +1,5 @@
 import { makeError } from "./mstruct-diagnostics.js";
-import { parseFraction } from "./mstruct-rational.js";
+import { isFractionLiteral, parseFraction } from "./mstruct-rational.js";
 import { parseBpmValue, parseMetricModulationValue } from "./mstruct-tempo.js";
 import { parseTonalReference } from "./tonal-reference.js";
 import { CLUSTER_SYMBOLS } from "./cluster-symbol.js";
@@ -109,7 +109,7 @@ export function splitAnnotationField(value, absoluteStart, source, errors, field
 
 export function parseSetting(token, source, errors) {
   const shorthandDuration = token.content.trim();
-  if (/^\d+(?:\s*\/\s*\d+)?$/.test(shorthandDuration)) {
+  if (isFractionLiteral(shorthandDuration)) {
     if (!(parseFraction(shorthandDuration)?.numerator > 0)) {
       makeError(errors, source, "invalid-division", token.start, token.end);
       return null;

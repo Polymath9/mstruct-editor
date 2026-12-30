@@ -14,6 +14,12 @@ may have no degree list. Look up tokens via `rules roman-special` or `rules spec
 alternative complete symbol in that same domain, e.g. `C\\Am|I`. Use only when
 the interpretation calls for an alternative. A single quoted event `'G|V'` is secondary.
 
+An unmodified lowercase basic Roman numeral can take `7sus`. It gives the root,
+perfect fifth and minor seventh, with no third or implied fourth. In a minor key,
+`i7sus` can express tonic function while sharing the degrees `1 5 b7` with
+`IDM7sus`. Choose the spelling by context. The same rule covers `v7sus` and
+`nvii7sus`. It does not extend to `isus`, `iM7sus` or `i7b5sus`.
+
 For a pivot from C to G, two Roman readings use `&` in the pivot region.
 The relationship after `M:` is expressed in the old key. Close the pivot with `{/M}`.
 

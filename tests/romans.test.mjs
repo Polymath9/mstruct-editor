@@ -65,6 +65,10 @@ test("Roman validation compares bass pitch classes and recognizes seventh figure
   assert.equal(check("F/G|V")[0].romanCode, "seventh-figure-missing");
   assert.equal(check("F/G|VM7sus")[0].romanCode, "seventh-quality-mismatch");
   assert.equal(check("E/F|IVDM7sus")[0].romanCode, "seventh-quality-mismatch");
+  for (const body of ["C7sus4|i7sus", "F/G|v7sus", "B7sus4|nvii7sus"]) {
+    assert.deepEqual(check(body, "c"), [], body);
+  }
+  assert.equal(check("E/F|iv7sus", "c")[0].romanCode, "seventh-quality-mismatch");
   assert.equal(check("F/G|V7sus\\\\V")[0].details.roman, "V");
   assert.equal(check("Cdim7|io", "c")[0].romanCode, "seventh-figure-missing");
   assert.equal(check("G7|V[b7,5,3-x]").length, 0);
@@ -213,6 +217,30 @@ test("keeps cto7 notation while withholding its overly narrow Roman structure", 
   }
 });
 
+test("7sus omits only the third of each unmodified minor seventh and preserves the spelling", () => {
+  for (const { roman, quality, tonalMode } of config.basics.values()) {
+    if (quality !== "m") continue;
+    for (const mode of ["M", "m"]) {
+      const source = roman + "7sus";
+      if (tonalMode && tonalMode !== mode) {
+        assert.throws(() => parse(source, mode), error => error.code === "tonal-mode", source);
+        continue;
+      }
+      const result = parse(source, mode);
+      const [root, , fifth, seventh] = parse(roman + "7", mode).structure.values;
+      assert.deepEqual(result.structure.values, [root, fifth, seventh], source);
+      assert.deepEqual(result.atoms, [roman, "7sus"]);
+      assert.equal(result.baseQuality, "m");
+      assert.deepEqual(result.warnings, []);
+    }
+  }
+  assert.deepEqual(parse("i7sus", "m").structure.values, parse("IDM7sus", "m").structure.values);
+  assert.deepEqual(parse("v7sus", "m").structure.values, ["5", "2", "4"]);
+  assert.deepEqual(parse("nvii7sus", "m").structure.values, ["7", "#4", "6"]);
+  assert.deepEqual(parse("i7sus/V").structure.values, ["5", "2", "4"]);
+  assert.throws(() => parse("vii7sus"), RomanSyntaxError);
+});
+
 test("enforces tonal restrictions, advanced seventh requirements, sus figures, and 7b5 quality", () => {
   assert.deepEqual(parse("nIII", "m").structure.values, ["3", "#5", "7"]);
   assert.throws(() => parse("nIII", "M"), (error) => error.code === "tonal-mode");
@@ -243,7 +271,7 @@ test("enforces tonal restrictions, advanced seventh requirements, sus figures, a
     assert.deepEqual([result.figure.upper, result.figure.lower], figure, source);
   }
 
-  for (const source of ["isus", "i7sus", "i7b5sus", "iM7sus", "iM7b5sus"]) {
+  for (const source of ["isus", "i7b5sus", "iM7sus", "iM7b5sus"]) {
     assert.throws(() => parse(source), (error) => error.code === "figured-sus-quality", source);
   }
   for (const source of ["io7sus", "iho7sus", "ioM7sus", "io7b5sus"]) {

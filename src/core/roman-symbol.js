@@ -465,9 +465,11 @@ class RomanParser {
     if (figured.operation === "flatten_fifth" && !isSpecial && !["M", "D"].includes(quality) && !["DM", "M"].includes(advancedToken)) {
       this.error("figured-flat-five-quality", start, this.pos, { token: figured.token }, "7b5 is not available on a minor-quality Roman numeral.");
     }
+    const basicMinorSeventh = quality === "m" && !advancedToken
+      && figured.token === "7sus" && figured.operation === "suspended_seventh";
     if (["remove_third", "suspended_seventh", "suspended_seventh_flat_fifth"].includes(figured.operation)
-      && !["M", "D"].includes(quality)) {
-      this.error("figured-sus-quality", start, this.pos, { token: figured.token }, "Sus figures are limited to major or dominant Roman numerals.");
+      && !["M", "D"].includes(quality) && !basicMinorSeventh) {
+      this.error("figured-sus-quality", start, this.pos, { token: figured.token }, "Sus figures require a major or dominant base, except for 7sus on an unmodified minor base.");
     }
     if (figured.addsSeventh) {
       const override = entry.seventhOverride && entry.seventhOverride !== "none" ? entry.seventhOverride : null;

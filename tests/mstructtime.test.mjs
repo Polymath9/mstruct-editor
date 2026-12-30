@@ -128,12 +128,28 @@ test("逗号后的省略号是带小节、开始拍位和遍数的正式事件",
   assert.deepEqual([ellipsis.measure, ellipsis.beat, ellipsis.pass], [1, "2/4", 1]);
 });
 
+test("timeline MAIN accepts mixed short and explicit divisions and writes short orphan coordinates", () => {
+  const main = "{BN:1}{TS:4/4}{ 1 / 4 }[0,1],{D:1/8}[200,1],{3/8}[300,1],[,1];{1}[800,1];";
+  const result = parseMstructtimeMain(main);
+  assert.equal(result.ok, true);
+  const explicit = main.replace("{ 1 / 4 }", "{D:1/4}").replace("{3/8}", "{D:3/8}").replace("{1}", "{D:1}");
+  assert.deepEqual(result.entries, parseMstructtimeMain(explicit).entries);
+  const preserved = serializeMstructtimeMain(null, [], result.entries);
+  assert.ok(!preserved.includes("{D:"));
+  assert.deepEqual(parseMstructtimeMain(preserved).entries, result.entries);
+  for (const invalid of ["{}", "{D:}", "{1/0}", "{0}", "{1/}", "{9007199254740992}"]) {
+    assert.equal(parseMstructtimeMain(invalid + "[0,1];").ok, false, invalid);
+  }
+});
+
 test("空时间戳合法，事件 MAIN 可从路线生成并保留同位置残余遍数", () => {
   const analysis = parseMstruct("{BN:1}{TS:2/4}{D:1/4}C|,D|;");
   const initial = buildMstructtimeEventRows(analysis, "", "{BN:1}{TS:2/4}{D:1/4}[100,1][900,3],[,1];");
   assert.equal(initial.ok, true);
   const rows = updateMstructtimeRows(initial.rows, 2, 800);
   const main = serializeMstructtimeMain(analysis, rows, initial.entries);
+  assert.ok(main.startsWith("{BN:1}{TS:2/4}{1/4}"));
+  assert.ok(!main.includes("{D:"));
   const parsed = parseMstructtimeMain(main);
   assert.equal(parsed.ok, true, parsed.errors.map((item) => item.code).join(","));
   assert.ok(parsed.entries.some((item) => item.pass === 3 && item.milliseconds === 900));
@@ -296,6 +312,19 @@ test("timeline table selection supports ranges, toggles, additive ranges and fix
   state = selectTimelineRows(state.selected, state.anchor, 3, { shiftKey: true });
   assert.deepEqual([...state.selected], [1, 2, 3]);
   assert.deepEqual([...selectTimelineRows(new Set([7]), 7, 4, { shiftKey: true }).selected], [4, 5, 6, 7]);
+});
+
+test("Renderer Test minor 7sus and short timeline divisions use the bundled profile", async () => {
+  const read = path => readFile(new URL(path, import.meta.url), "utf8");
+  const document = parseMstructDocument(await read("./fixtures/minor-sus.mstruct"));
+  const profile = await verifyMstructProfile(JSON.parse(await read("../src/config/official-profile.json")));
+  const analysis = compileProfileDocument(document, profile);
+  assert.equal(analysis.ok, true, JSON.stringify(analysis.errors));
+  assert.deepEqual(analysis.warnings, []);
+  const timeline = parseMstructtimeDocument(await read("./fixtures/" + document.metadata.mstructtimeFiles[0]));
+  assert.equal(timeline.ok, true, JSON.stringify(timeline.errors));
+  const plan = buildMstructtimePlaybackPlan(analysis, timeline, 0);
+  assert.deepEqual(plan.entries.map(entry => entry.startMs), [0, 500, 1000, 1500, 2000, 3000]);
 });
 
 test("Renderer Test unison, pedal and slash sevenths with a sparse timeline", async () => {

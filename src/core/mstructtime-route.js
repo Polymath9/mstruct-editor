@@ -214,7 +214,7 @@ function settingsForSlot(slot, firstInMeasure, measure) {
     if (measure.timeSignatureLabel) values.push(`{TS:${measure.timeSignatureLabel}}`);
   }
   const durationLabel = slot.durationLabel ?? rationalLabel(slot.duration ?? rational(1));
-  values.push(`{D:${durationLabel}}`);
+  values.push(`{${durationLabel}}`);
   return values.join("");
 }
 
@@ -269,7 +269,7 @@ export function serializeMstructtimeMain(result, rows, preservedEntries = []) {
     const [numeratorText, denominatorText] = rationalText.split("/");
     const measure = Number(measureText);
     const position = rational(Number(numeratorText), Number(denominatorText));
-    const prefix = `{BN:${measure}}${compareRational(position, rational(0)) > 0 ? `{D:${rationalLabel(position)}},` : "{D:1}"}`;
+    const prefix = `{BN:${measure}}${compareRational(position, rational(0)) > 0 ? `{${rationalLabel(position)}},` : "{1}"}`;
     lines.push(kind === "ellipsis" ? `${prefix}...${bracketEntries(entries)}` : `${prefix}${bracketEntries(entries)};`);
   }
   return lines.filter(Boolean).join("\n");

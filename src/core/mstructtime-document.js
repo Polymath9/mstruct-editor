@@ -1,5 +1,5 @@
 import { isAsciiRomanized, isSongLength } from "./mstruct-document.js";
-import { addRational, parseFraction, rational, rationalLabel } from "./mstruct-rational.js";
+import { addRational, isFractionLiteral, parseFraction, rational, rationalLabel } from "./mstruct-rational.js";
 import { normalizeMetadataLinks, readMetadataLink, serializeScoreLinks, serializeExternalLinks } from "./metadata-links.js";
 
 export const MAX_MSTRUCTTIME_PERFORMERS = 100;
@@ -235,12 +235,15 @@ export function parseMstructtimeMain(input) {
       }
       const content = source.slice(index + 1, end).trim();
       const setting = /^([A-Za-z]+)\s*:\s*(.+)$/.exec(content);
-      if (!setting) errors.push(error(line, "mstructtime-main-setting"));
-      else if (setting[1].toUpperCase() === "BN" && /^\d+$/.test(setting[2])) barNumber = Number(setting[2]);
-      else if (setting[1].toUpperCase() === "D") {
-        division = parseFraction(setting[2]);
-        if (!division) errors.push(error(line, "mstructtime-main-division"));
-      } else if (setting[1].toUpperCase() !== "TS") errors.push(error(line, "mstructtime-main-setting"));
+      const type = setting?.[1].toUpperCase();
+      if (type === "D" || isFractionLiteral(content)) {
+        division = parseFraction(setting?.[2] ?? content);
+        if (!division?.numerator) {
+          division = null;
+          errors.push(error(line, "mstructtime-main-division"));
+        }
+      } else if (type === "BN" && /^\d+$/.test(setting[2])) barNumber = Number(setting[2]);
+      else if (type !== "TS") errors.push(error(line, "mstructtime-main-setting"));
       index = end + 1;
       continue;
     }

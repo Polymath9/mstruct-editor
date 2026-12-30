@@ -1,4 +1,7 @@
-# MStruct Skill 1.0.4
+# MStruct Skill 1.0.5
+
+时间轴时值简写和小写基础罗马数字的 `7sus` 需要编辑器或 CLI 1.1.7 及以上版本。
+Short timeline divisions and `7sus` on lowercase basic Roman numerals require editor or CLI 1.1.7 or later.
 
 持续音可以始终是和弦音，也可以在和声变化时成为和弦外音。补充钢琴换踏板时的低音判断和转位写法。
 A pedal may remain a chord tone throughout or become a non-chord tone as harmony changes.
@@ -11,8 +14,8 @@ Base analysis and commentary on the music at hand. Guidance and examples are ind
 Count each subtheme's appearances separately within its section across returns.
 Clarify how to identify transitions, pedal points and the extent of sequences.
 
-分析正文统一使用简写时值，例如 `{3/8}`。时间轴沿用独立格式。
-Use short divisions such as `{3/8}` throughout an analysis. Timelines retain their own syntax.
+分析正文和时间轴 MAIN 统一使用简写时值，例如 `{3/8}`。
+Use short divisions such as `{3/8}` throughout both analysis and timeline MAIN.
 
 © 2026 MStruct Editor contributors. [Source / 来源](https://github.com/Polymath9/mstruct-editor/tree/master/skills/mstruct).
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

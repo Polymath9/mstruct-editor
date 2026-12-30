@@ -35,8 +35,14 @@ export function rationalLabel(value) {
   return `${value.numerator}/${value.denominator}`;
 }
 
+const FRACTION_PATTERN = /^(\d+)(?:\s*\/\s*(\d+))?$/;
+
+export function isFractionLiteral(value) {
+  return FRACTION_PATTERN.test(value.trim());
+}
+
 export function parseFraction(value) {
-  const match = /^(\d+)(?:\s*\/\s*(\d+))?$/.exec(value.trim());
+  const match = FRACTION_PATTERN.exec(value.trim());
   if (!match) return null;
   const numerator = Number(match[1]);
   const denominator = Number(match[2] ?? 1);
