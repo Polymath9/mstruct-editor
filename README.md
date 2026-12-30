@@ -1,5 +1,7 @@
 # MStruct Editor / MStruct 编辑器
 
+[更新日志 / Changelog](changelog.md) · [下载 / Downloads](https://github.com/Polymath9/mstruct-editor/releases)
+
 MStruct Editor 是用于编辑、制谱、搜索和播放 `.mstruct` 音乐分析的共享实现，并提供 Windows Electron standalone 应用。解析器、音乐理论、制谱器和 UI 在桌面应用、hosted editor 与 viewer 中共用一份源码。
 
 MStruct Editor edits, engraves, searches and plays `.mstruct` music analyses. The Windows standalone application uses Electron. The desktop application, hosted editor and viewer share the same parser, music theory, engraving engine and UI.
