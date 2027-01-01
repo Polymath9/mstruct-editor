@@ -5,3 +5,15 @@
 This log covers desktop releases after `v1.1.7` and standalone MStruct Skill releases after `skill-v1.0.5`. Each release has its own tag, with the newest entries first.
 
 [下载 / Downloads](https://github.com/Polymath9/mstruct-editor/releases)
+
+## v1.1.8
+
+### 简体中文
+
+- 修复桌面版打开已保存曲目时，背景音乐或时间轴载入期间误报有未保存更改的问题。载入期间做出的编辑，以及需要保存的规则迁移，仍会正确显示为未保存。
+- 提供 Windows x64、Apple 芯片 Mac 和 Intel Mac 的 ZIP 下载及 `SHA256SUMS.txt` 校验文件。Mac 应用使用 ad-hoc 签名，未经 Apple 公证。
+
+### English
+
+- Fixed a false unsaved-changes indicator when opening a saved song in the desktop editor while background audio or a timeline is loading. Edits made during loading and ruleset migrations that require saving are still marked as unsaved.
+- ZIP downloads are available for Windows x64, Apple silicon Macs, and Intel Macs, with checksums in `SHA256SUMS.txt`. The Mac apps are ad-hoc signed and have not been notarized by Apple.

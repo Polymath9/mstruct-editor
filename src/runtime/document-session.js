@@ -48,10 +48,13 @@ export function setupDocumentSession({
       const loaded = await loadDocument(opened.text, opened.name);
       if (loaded.cancelled) return null;
       if (!loaded.loaded) return false;
+      // Only the loaded content is clean, even if the user edits during native I/O.
+      const cleanOpen = markSavedAfterIo && !loaded.changed;
+      const baseline = cleanOpen ? captureSaveState?.() : undefined;
       const accepted = await adapter.acceptOpen(opened.token);
+      if (cleanOpen) markSaved(baseline);
       await afterIo?.(accepted);
       await afterOpen?.(accepted);
-      if (markSavedAfterIo && !loaded.changed) markSaved();
       if (loaded.scoreOk) setStatus(tr("opened", { name: accepted.name }), true);
       return true;
     } catch {

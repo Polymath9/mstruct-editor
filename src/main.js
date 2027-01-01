@@ -753,7 +753,8 @@ const loadMstructText = createAnalysisDocumentLoader({
   },
   render: (documentResult, name) => {
     const result = renderSource();
-    notifyDirtyState();
+    // Desktop publishes dirty state after the native window accepts the new path.
+    if (!desktopApi || !documentSession?.opening) notifyDirtyState();
     if (result.ok) setHostStatus(documentResult.legacy ? tr("mainImported") : tr("imported", { name }), true);
     return result;
   },
@@ -827,7 +828,10 @@ if (!isHostedViewer) {
     afterNew: () => { timelineEditorUi?.setFiles([]); desktopWorkspace?.newDocument(); },
     afterIo: result => { parentDocumentName = String(result?.name || parentDocumentName); },
     beforeOpen: opened => desktopWorkspace?.prepare(opened),
-    afterOpen: () => desktopWorkspace?.opened(normalizeMetadata(metadata).mstructtimeFiles),
+    afterOpen: () => {
+      if (desktopApi && savedDocumentSignature === null) notifyDirtyState();
+      return desktopWorkspace?.opened(normalizeMetadata(metadata).mstructtimeFiles);
+    },
     afterSave: () => desktopWorkspace?.saved(),
     setStatus: setHostStatus,
     tr,

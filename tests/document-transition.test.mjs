@@ -62,6 +62,27 @@ test("desktop saves dirty timeline before analysis; cancellation, errors and edi
   }
 });
 
+test("opening establishes the baseline before audio loads and never absorbs edits", async () => {
+  const button = { addEventListener() {}, removeEventListener() {} };
+  let current, baseline = "previous", duringLoad;
+  const session = setupDocumentSession({
+    adapter: { kind: "desktop", onCommand() {}, acceptOpen: () => ({ name: "song" }) },
+    newButton: button, importButton: button, exportButton: button, importInput: button,
+    loadDocument(text) { current = text; return { loaded: true, changed: text === "migrated" }; },
+    captureSaveState: () => current, markSaved: state => { baseline = state; },
+    async afterOpen() { duringLoad = current !== baseline; current += " edit"; await Promise.resolve(); },
+    setStatus() {}, tr: key => key,
+  });
+  assert.equal(await session.openPrepared({ text: "song" }), true);
+  assert.equal(duringLoad, false);
+  assert.equal(baseline, "song");
+  assert.notEqual(current, baseline);
+  assert.equal(await session.openPrepared({ text: "migrated" }), true);
+  assert.equal(duringLoad, true);
+  assert.equal(baseline, "song");
+  session.destroy();
+});
+
 test("document save reports success only after hooks and retains edits made while writing", async () => {
   const button = { addEventListener() {}, removeEventListener() {} };
   let current = "first", baseline = "old", mode = "ok", after = false;
