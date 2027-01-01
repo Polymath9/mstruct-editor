@@ -710,6 +710,7 @@ body.mstruct-viewer.renderer-fullscreen-external .renderer-canvas { min-block-si
 .harmony-stack { position: relative; inset-inline-start: var(--slot-content-shift, 0); grid-column: 1; grid-row: var(--music-row); place-self: center; display: grid; grid-template-rows: 1fr 1fr; inline-size: 100%; block-size: var(--music-line-size); min-width: 0; text-align: center; }
 .time-signature.is-playback-active, .ellipsis-marker.is-playback-active { border-radius: .28em; background: #fff1a8; box-shadow: inset 0 0 0 1px rgba(196, 148, 30, .2); }
 .harmony-stack.is-playback-active::before,
+.harmony-stack.is-source-target::before,
 .renderer-canvas.is-playback-selecting .harmony-stack[data-playback-selectable="true"]:hover::before {
   content: "";
   position: absolute;
@@ -738,6 +739,8 @@ body.mstruct-viewer.renderer-fullscreen-external .renderer-canvas { min-block-si
 .chord-line { grid-column: 1; grid-row: 1; color: #1f322b; font-family: "MStruct Text Accidentals", "Crimson Pro", Georgia, serif; font-size: 1.69em; font-weight: 600; letter-spacing: -.015em; }
 .roman-line { grid-column: 1; grid-row: 2; align-items: center; color: #596d55; font-family: "MStruct Text Accidentals", "Crimson Pro", Georgia, serif; font-size: 1.5em; font-style: normal; font-weight: 600; }
 .standalone-line { grid-column: 1; grid-row: 1; color: #1f322b; font-family: "MStruct Text Accidentals", "Crimson Pro", Georgia, serif; font-size: 1.69em; font-style: normal; font-weight: 600; letter-spacing: -.015em; }
+.standalone-line.is-roman-continuation { grid-row: 2; color: #596d55; font-size: 1.5em; letter-spacing: normal; }
+.harmony-stack.is-source-target::before, .ellipsis-marker.is-source-target { background: #d4efdf; border-radius: .28em; box-shadow: inset 0 0 0 2px #47835f; }
 .cluster-symbol { display: inline-flex; align-items: baseline; font-family: "MStruct Text Accidentals", "Academico", "Times New Roman", serif; font-style: normal; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
 .cluster-suffix { display: inline; }
 .measure.one-row .chord-line, .measure.one-row .roman-line, .measure.one-row .standalone-line { grid-row: 1; font-size: 1.75em; }

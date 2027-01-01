@@ -1,6 +1,6 @@
 {
   "name": "mstruct-editor",
-  "version": "1.1.8",
+  "version": "1.1.9",
   "description": "Standalone MStruct analysis editor",
   "license": "MIT",
   "engines": {

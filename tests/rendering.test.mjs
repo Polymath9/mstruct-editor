@@ -9,10 +9,52 @@ import { createEditorLineNumbering } from "../src/ui/editor-line-numbering.js";
 import { createEditorWarningSettings } from "../src/ui/editor-warning-settings.js";
 import { createEditorStartupSettings } from "../src/ui/editor-startup-settings.js";
 import { snapScoreBarline, alignScoreBarlines } from "../src/ui/score-barlines.js";
-import { createScoreRenderer } from "../src/ui/score-renderer.js";
+import { createScoreRenderer, hasRomanContinuation } from "../src/ui/score-renderer.js";
+import { createSourceNavigation, slotAtOffset } from "../src/ui/source-navigation.js";
+import { parseMstruct } from "../src/core/mstruct.js";
+import { parseMstructDocument } from "../src/core/mstruct-document.js";
 import { createScoreFeedback } from "../src/ui/score-feedback.js";
 import { createRendererPianoKeyboard, pianoKeyboardOverlaps, pianoKeyboardScrollTarget } from "../src/ui/renderer-piano-keyboard.js";
 import { presentationStripGeometry, presentationScrollGeometry, presentationVideoGeometry, presentationHeightRanges, joinPresentationBoundaries, presentationContentBounds } from "../src/ui/renderer-scroll-strip.js";
+
+test("quoted chords place a standalone continuation in the vacant Roman row", async () => {
+  const { main } = parseMstructDocument(await readFile(new URL("fixtures/source-navigation.mstruct", import.meta.url), "utf8"));
+  const result = parseMstruct(main);
+  assert.deepEqual(result.errors, []);
+  const [first, second] = result.measures[1].slots;
+  assert.equal(hasRomanContinuation(first.events), true);
+  assert.equal(hasRomanContinuation(second.events), false);
+  assert.equal(hasRomanContinuation(first.events.slice(1)), false);
+  const slots = result.measures.flatMap(m => m.slots.map(s => ({
+    dataset: { playbackSlot: String(s.start) }, querySelector: () => s,
+  })));
+  const canvas = { querySelectorAll: () => slots };
+  assert.equal(slotAtOffset(canvas, main.indexOf("sus")), first);
+  assert.equal(slotAtOffset(canvas, main.indexOf("-,") + 1), first);
+  assert.equal(slotAtOffset(canvas, second.start), second);
+  assert.equal(slotAtOffset(canvas, main.length), result.measures.at(-1).slots.at(-1));
+});
+
+test("repeated errors preserve the last score viewport and new documents discard it", t => {
+  let pending, score = {};
+  const canvas = { scrollTop: 420, scrollLeft: 18, querySelectorAll: () => [], getBoundingClientRect: () => ({ top: 0 }) };
+  const nav = createSourceNavigation({ canvas, input: { addEventListener() {} }, getScore: () => score });
+  globalThis.requestAnimationFrame = fn => { pending = fn; };
+  globalThis.cancelAnimationFrame = () => { pending = null; };
+  t.after(() => { delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame; });
+  nav.beforeRender({ ok: false }, true);
+  score = null;
+  canvas.scrollTop = canvas.scrollLeft = 0;
+  nav.beforeRender({ ok: false }, true);
+  nav.beforeRender({ ok: true }, true);
+  pending();
+  assert.deepEqual([canvas.scrollTop, canvas.scrollLeft], [420, 18]);
+  score = {};
+  nav.beforeRender({ ok: false }, true);
+  nav.reset();
+  nav.beforeRender({ ok: true }, false);
+  assert.equal(pending, null);
+});
 
 test("source numbering shares measure labels, continuation blanks and cumulative bar numbers", () => {
   const source = "{BN:1}C\nG\n\n{BN:5}F\n";

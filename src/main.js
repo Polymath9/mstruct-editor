@@ -33,6 +33,7 @@ import { setupRendererNav } from "./ui/renderer-nav.js";
 import { readRendererLayers, normalizeRendererLayers, writeRendererLayers } from "./core/renderer-layers.js";
 import { setupRendererDisplay, createRendererTransposition, readStandaloneChordPreferences } from "./ui/renderer-display.js";
 import { createSourceEditor } from "./ui/source-editor.js";
+import { createSourceNavigation } from "./ui/source-navigation.js";
 import { createEditorLineNumbering } from "./ui/editor-line-numbering.js";
 import { setupEditorWarningSettings } from "./ui/editor-warning-settings.js";
 import { createEditorStartupSettings } from "./ui/editor-startup-settings.js";
@@ -529,6 +530,10 @@ const { makeTagLabel, makeFormSymbol, renderSystem, markEndingSystems, drawEndin
   openCommentPopover,
 });
 let renderedScoreResult = null;
+const sourceNavigation = createSourceNavigation({
+  canvas: rendererCanvas, input: sourceInput, getScore: () => renderedScoreResult,
+  render: () => renderSource({ preserveScroll: true }), reveal: target => rendererNav?.requestScroll(target),
+});
 let renderedScoreTargetWidth = null;
 let overlayFrame = null;
 
@@ -620,15 +625,13 @@ function refreshScoreLayout(options = {}) {
 }
 
 function renderSource({ preserveScroll = false } = {}) {
-  const rendererScroll = preserveScroll
-    ? { left: rendererCanvas.scrollLeft, top: rendererCanvas.scrollTop }
-    : null;
   const isStableTempo = normalizeMetadata(metadata).isStableTempo;
   if (hostedMode && isStableTempo !== reportedStableTempo) {
     window.parent.postMessage({ source: "mstruct-editor", type: "stable-tempo", token: hostToken, isStableTempo }, window.location.origin);
     reportedStableTempo = isStableTempo;
   }
   const result = updateEditor();
+  sourceNavigation.beforeRender(result, preserveScroll);
   renderResult(result);
   const normalizedOffset = Number(normalizeMetadata(metadata).offset);
   rendererNav?.updateDocument({
@@ -638,12 +641,6 @@ function renderSource({ preserveScroll = false } = {}) {
     userOffset: chordPreferences.globalPlaybackOffset,
   });
   timelineEditorUi?.updateDocument({ isStableTempo, readOnly: sourceInput.readOnly });
-  if (rendererScroll) {
-    window.requestAnimationFrame(() => {
-      rendererCanvas.scrollLeft = rendererScroll.left;
-      rendererCanvas.scrollTop = rendererScroll.top;
-    });
-  }
   reportHostedHeight();
   return result;
 }
@@ -680,6 +677,7 @@ const initializeFromHost = createHostedDocumentInitializer({
   applyRendererScale: rendererDisplay.setScale,
   applySearchVocabulary: editorConfig.applySearchVocabulary,
   replaceDocument: (next) => {
+    sourceNavigation.reset();
     setTransposition(null, { refresh: false });
     metadata = next.metadata; comments = next.comments; lockedMetadata = next.lockedMetadata;
     commentDialogUi.resetCommentDraft(); resetMetadataDraft();
@@ -718,6 +716,7 @@ async function resetToBlankDocument({ announce = true } = {}) {
   resetMetadataDraft();
   commentDialogUi.resetCommentDraft();
   sourceInput.value = "";
+  sourceNavigation.reset();
   parentDocumentName = "";
   timelineDirty = false;
   timelineEditorUi?.setFiles([]);
@@ -735,6 +734,7 @@ const loadMstructText = createAnalysisDocumentLoader({
   getMetadata: () => metadata, metadataAfterImport,
   setError: (error) => setHostStatus(documentErrorMessage(error), false),
   applyDocument: (documentResult, importedMetadata, name, prepared) => {
+    sourceNavigation.reset();
     setTransposition(null, { refresh: false });
     metadata = importedMetadata;
     sourceInput.disabled = isHostedViewer || Boolean(documentProfile.error);

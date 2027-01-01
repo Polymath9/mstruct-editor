@@ -389,6 +389,7 @@ export function setupRendererNav({ tr, rendererCanvas, isHostedViewer, desktopPr
   }
 
   return {
+    requestScroll,
     refreshLocale: () => {
       reflectPlayback(latestState);
       fullscreen.refresh();

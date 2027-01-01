@@ -7,6 +7,12 @@ import { tagIsVisible, visibleTagLaneMap } from "../core/renderer-layers.js";
 import { clusterSymbolModel } from "../core/symbol-render-model.js";
 import { symbolModelDom } from "./symbol-dom.js";
 
+// A quoted chord can leave its Roman continuation outside the quotes.
+export function hasRomanContinuation(events) {
+  return events.some(event => event.chord) && events.some(event => event.symbolType === "continuation")
+    && !events.some(event => event.roman || event.romanLayers?.length || (event.symbol && event.symbolType !== "continuation"));
+}
+
 export function createScoreRenderer({ makeElement, appendChordNotation, appendRomanNotation, makeRomanSymbol, makeEventValue, makeBpmLabel, makeMetricModulationLabel, makeTimeSignature, getChordPreferences, getRendererLayers, getLocale, openCommentPopover, tr = defaultTr }) {
   function isHorizontalStrip(chart) {
     return ["scroll", "video"].includes(chart.closest?.(".renderer-panel")?.dataset.presentationMode);
@@ -108,6 +114,7 @@ export function createScoreRenderer({ makeElement, appendChordNotation, appendRo
   function renderStandaloneEventGroup(events) {
     const standaloneEvents = events.filter((event) => event.symbol);
     const group = makeElement("div", "standalone-line");
+    if (hasRomanContinuation(events)) group.classList.add("is-roman-continuation");
     for (const [index, event] of standaloneEvents.entries()) {
       const cluster = clusterSymbolModel(event.symbol, getChordPreferences().renderMode);
       const valueElement = cluster ? symbolModelDom(cluster, document) : makeElement("span", "event-value");
@@ -261,7 +268,7 @@ export function createScoreRenderer({ makeElement, appendChordNotation, appendRo
     const hasChord = displayedSlots.some((slotLayout) => slotLayout.slot.events.some((event) => event.chord));
     const hasRoman = displayedSlots.some((slotLayout) => slotLayout.slot.events.some((event) => event.roman));
     const singleHarmonyRow = !measure.slots.some(slot => slot.events.some(event => event.romanLayers?.length === 2))
-      && measure.slots.some(slot => slot.events.some(event => event.chord)) !== measure.slots.some(slot => slot.events.some(event => event.roman));
+      && measure.slots.some(slot => slot.events.some(event => event.chord)) !== measure.slots.some(slot => slot.events.some(event => event.roman) || hasRomanContinuation(slot.events));
     const hasOpeningTimeSignature = Boolean(displayedSlots[0]?.slot.timeSignature);
     const rowClass = hasRomanRows ? "two-rows" : "one-row";
     const measureElement = makeElement(
@@ -412,7 +419,7 @@ export function createScoreRenderer({ makeElement, appendChordNotation, appendRo
     const hasModulationRows = measureItems.some((item) => (item.segment?.slots ?? item.engraving.slots)
       .some((slotLayout) => slotLayout.slot.events.some((event) => event.romanLayers?.length === 2)));
     const hasRomanRows = measureItems.some((item) => (item.segment?.slots ?? item.engraving.slots)
-      .some((slotLayout) => slotLayout.slot.events.some((event) => event.roman || event.romanLayers?.length)));
+      .some(({ slot }) => slot.events.some(event => event.roman || event.romanLayers?.length) || hasRomanContinuation(slot.events)));
     const tagSources = system.items.flatMap((item) => item.kind === "measure"
       ? (item.segment?.slots ?? item.engraving.slots).map((slotLayout) => slotLayout.slot)
       : [item.marker ?? {}]);
